@@ -12,7 +12,7 @@ import java.util.ResourceBundle;
 /**
  * Returns the labels based on the ISO 10383 market identifier code.
  * 
- * @see https://www.iso20022.org/market-identifier-codes
+ * @see <a href="https://www.iso20022.org/market-identifier-codes">ISO 20022 Market Identifier Codes</a>
  */
 @SuppressWarnings("nls")
 public class MarketIdentifierCodes
@@ -55,7 +55,7 @@ public class MarketIdentifierCodes
         MIC2YAHOO.put("XNSE", "NS");
         MIC2YAHOO.put("XOSL", "OL");
         MIC2YAHOO.put("XPAR", "PA");
-        MIC2YAHOO.put("XSAU", "SAU");
+        MIC2YAHOO.put("XSAU", "SR");
         MIC2YAHOO.put("XSGO", "SN");
         MIC2YAHOO.put("XSHE", "SZ");
         MIC2YAHOO.put("XSHG", "SS");

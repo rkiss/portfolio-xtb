@@ -72,6 +72,7 @@ public class Messages extends NLS
     public static String CSVFormatDDMMYYYY1;
     public static String CSVFormatDDMMYYYY2;
     public static String CSVFormatISO;
+    public static String CSVFormatInvalid;
     public static String CSVFormatMMDDYY;
     public static String CSVFormatMMDDYY1;
     public static String CSVFormatMMDDYYYY;
@@ -87,6 +88,7 @@ public class Messages extends NLS
     public static String CSVImportMissingField;
     public static String CSVImportMissingSecurity;
     public static String CSVLineXwithMsgY;
+    public static String CSVSecurityUpdateConflict;
     public static String FixAssignCurrencyCode;
     public static String FixAssignCurrencyCodeDone;
     public static String FixAssignExistingAccount;
@@ -213,6 +215,7 @@ public class Messages extends NLS
     public static String LabelSuffixEntryCorrected;
     public static String LabelSum;
     public static String LabelTradeCalendarASX;
+    public static String LabelTradeCalendarBIST;
     public static String LabelTradeCalendarDefault;
     public static String LabelTradeCalendarEmpty;
     public static String LabelTradeCalendarEuronext;
@@ -230,11 +233,14 @@ public class Messages extends NLS
     public static String LabelTradeCalendarTSX;
     public static String LabelTradeCalendarUseDefault;
     public static String LabelTradeCalendarVSE;
+    public static String LabelTradeGroupingCombined;
+    public static String LabelTradeGroupingPerLot;
     public static String LabelTrailTransferFromXtoY;
     public static String LabelTrailWithoutTaxesAndFees;
     public static String LabelTrailXofYShares;
     public static String LabelTransferAccount;
     public static String LabelTransferPortfolio;
+    public static String LabelUpdateProperties;
     public static String LabelUSDGBBY10Y;
     public static String LabelUSDLIBOR3M;
     public static String LabelWithoutClassification;
@@ -262,6 +268,7 @@ public class Messages extends NLS
     public static String MsgErrorBaseAndTermCurrencyAreEqualWithInvalidExchangeRate;
     public static String MsgErrorCannotConvertToRequestedCurrency;
     public static String MsgErrorCannotRetrieveExchangeRateForCurrency;
+    public static String MsgErrorCashDividendCorrectionUnmatched;
     public static String MsgErrorDecrypting;
     public static String MsgErrorDownloadECBStatisticalDataWarehouse;
     public static String MsgErrorDownloadEurostatHICP;
@@ -342,6 +349,10 @@ public class Messages extends NLS
     public static String PDFMsgExtracingFiles;
     public static String PDFMsgFileNotSupported;
     public static String QuoteFeedManual;
+    public static String TradeRepublicCSVLabel;
+    public static String TradeRepublicCSVMsgFileNotSupported;
+    public static String TradeRepublicCSVMsgSkippedCoveredByOtherLines;
+    public static String TradeRepublicCSVMsgUnsupportedTransactionType;
     public static String SecurityBasedExchangeRateProvider;
     public static String VINISAppValueCapitalGainsCurrentYear;
     public static String VINISAppValueCapitalGainsLastYear;

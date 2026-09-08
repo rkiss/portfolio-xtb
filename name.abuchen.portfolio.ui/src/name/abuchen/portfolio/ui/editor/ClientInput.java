@@ -46,13 +46,11 @@ import name.abuchen.portfolio.model.ClientFactory;
 import name.abuchen.portfolio.model.SaveFlag;
 import name.abuchen.portfolio.money.CurrencyConverterImpl;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
-import name.abuchen.portfolio.online.impl.PortfolioReportQuoteFeed;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.dialogs.PasswordDialog;
 import name.abuchen.portfolio.ui.dialogs.PickFileFormatDialog;
-import name.abuchen.portfolio.ui.dialogs.PortfolioReportNotificationPopup;
 import name.abuchen.portfolio.ui.jobs.AutoSaveJob;
 import name.abuchen.portfolio.ui.jobs.CreateInvestmentPlanTxJob;
 import name.abuchen.portfolio.ui.jobs.UpdateDividendsJob;
@@ -60,7 +58,6 @@ import name.abuchen.portfolio.ui.jobs.priceupdate.PeriodicUpdatePricesJob;
 import name.abuchen.portfolio.ui.jobs.priceupdate.PriceUpdateConfig;
 import name.abuchen.portfolio.ui.jobs.priceupdate.UpdatePricesJob;
 import name.abuchen.portfolio.ui.preferences.BackupMode;
-import name.abuchen.portfolio.ui.util.swt.ActiveShell;
 import name.abuchen.portfolio.ui.wizards.client.ClientMigrationDialog;
 
 public class ClientInput
@@ -82,6 +79,10 @@ public class ClientInput
     private List<Job> regularJobs = new ArrayList<>();
     private List<Runnable> disposeJobs = new ArrayList<>();
     private List<ClientInputListener> listeners = new ArrayList<>();
+
+    private final Object pendingLock = new Object();
+    private boolean pendingDirty;
+    private boolean pendingRecalculate;
 
     @Inject
     private IEventBroker broker;
@@ -146,6 +147,37 @@ public class ClientInput
     public void touch()
     {
         setDirty(true, false);
+    }
+
+    private void scheduleDirty(boolean recalculate)
+    {
+        if (Display.getDefault().getThread() == Thread.currentThread())
+        {
+            setDirty(true, recalculate);
+            return;
+        }
+        synchronized (pendingLock)
+        {
+            pendingRecalculate |= recalculate;
+            if (pendingDirty)
+                return; // asyncExec already queued; it will pick up the merged state
+            pendingDirty = true;
+        }
+        Display.getDefault().asyncExec(this::applyPendingDirty);
+    }
+
+    private void applyPendingDirty()
+    {
+        boolean recalculate;
+        synchronized (pendingLock)
+        {
+            if (!pendingDirty)
+                return; // consumed by a save() that ran before we fired
+            recalculate = pendingRecalculate;
+            pendingDirty = false;
+            pendingRecalculate = false;
+        }
+        setDirty(true, recalculate);
     }
 
     private void setDirty(boolean isDirty, boolean recalculate)
@@ -230,7 +262,21 @@ public class ClientInput
                 storePreferences(false);
 
                 broker.post(UIConstants.Event.File.SAVED, clientFile.getAbsolutePath());
-                setDirty(false, false);
+
+                // Cancel any pending asyncExec dirty notification. If a background
+                // modification arrived during the save the on-disk file may not reflect
+                // it, so we conservatively remain dirty in that case.
+                boolean hadPendingModification;
+                boolean hadPendingRecalculate;
+                synchronized (pendingLock)
+                {
+                    hadPendingModification = pendingDirty;
+                    hadPendingRecalculate = pendingRecalculate;
+                    pendingDirty = false;
+                    pendingRecalculate = false;
+                }
+                setDirty(hadPendingModification, hadPendingRecalculate);
+
                 listeners.forEach(ClientInputListener::onSaved);
             }
             catch (IOException e)
@@ -269,7 +315,18 @@ public class ClientInput
                 storePreferences(true);
 
                 broker.post(UIConstants.Event.File.SAVED, clientFile.getAbsolutePath());
-                setDirty(false, false);
+
+                boolean hadPendingModification;
+                boolean hadPendingRecalculate;
+                synchronized (pendingLock)
+                {
+                    hadPendingModification = pendingDirty;
+                    hadPendingRecalculate = pendingRecalculate;
+                    pendingDirty = false;
+                    pendingRecalculate = false;
+                }
+                setDirty(hadPendingModification, hadPendingRecalculate);
+
                 listeners.forEach(ClientInputListener::onSaved);
             }
             catch (IOException e)
@@ -658,15 +715,7 @@ public class ClientInput
             // convenience: Client#markDirty can be called on any thread, but
             // ClientInputListener#onDirty will always be called on the UI
             // thread
-
-            if (Display.getDefault().getThread() == Thread.currentThread())
-            {
-                setDirty(true, recalculate);
-            }
-            else
-            {
-                Display.getDefault().asyncExec(() -> setDirty(true, recalculate));
-            }
+            scheduleDirty(recalculate);
         };
         client.addPropertyChangeListener(listener);
         disposeJobs.add(() -> client.removePropertyChangeListener(listener));
@@ -688,30 +737,6 @@ public class ClientInput
                 dialog.open();
             });
         }
-
-        // Check for PortfolioReport securities and show notification if any
-        // found
-        checkAndShowPortfolioReportNotification();
-    }
-
-    private void checkAndShowPortfolioReportNotification()
-    {
-        var portfolioReportSecurities = client.getSecurities().stream()
-                        .filter(s -> PortfolioReportQuoteFeed.ID.equals(s.getFeed())).toList();
-
-        if (portfolioReportSecurities.isEmpty())
-            return;
-
-        Display.getDefault().asyncExec(() -> {
-            var activeShell = ActiveShell.get();
-            if (activeShell == null)
-                activeShell = Display.getDefault().getActiveShell();
-            if (activeShell == null)
-                return;
-
-            var popup = new PortfolioReportNotificationPopup(activeShell, client, portfolioReportSecurities, context);
-            popup.open();
-        });
     }
 
     private static void upgradePreferences(PreferenceStore preferenceStore, Client client)

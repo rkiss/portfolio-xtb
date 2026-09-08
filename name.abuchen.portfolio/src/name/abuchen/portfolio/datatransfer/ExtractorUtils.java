@@ -46,147 +46,91 @@ public class ExtractorUtils
     // Date formatters with case-insensitive support for Germany
     private static final DateTimeFormatter[] DATE_FORMATTER_GERMANY = { //
                     createFormatter("d.M.yy", Locale.GERMANY), //
-                    createFormatter("dd.M.yy", Locale.GERMANY), //
                     createFormatter("d.M.yyyy", Locale.GERMANY), //
-                    createFormatter("dd.M.yyyy", Locale.GERMANY), //
-                    createFormatter("d.MM.yy", Locale.GERMANY), //
-                    createFormatter("dd.MM.yy", Locale.GERMANY), //
                     createFormatter("d MMM yy", Locale.GERMANY), //
-                    createFormatter("dd MMM yy", Locale.GERMANY), //
                     createFormatter("d MMM yyyy", Locale.GERMANY), //
-                    createFormatter("dd MMM yyyy", Locale.GERMANY), //
                     createFormatter("d. LLL yyyy", Locale.GERMANY), //
-                    createFormatter("dd. LLL yyyy", Locale.GERMANY), //
                     createFormatter("d-M-yyyy", Locale.GERMANY), //
-                    createFormatter("dd-M-yyyy", Locale.GERMANY), //
-                    createFormatter("d-MM-yyyy", Locale.GERMANY), //
-                    createFormatter("dd-MM-yyyy", Locale.GERMANY), //
                     createFormatter("d-MMM-yyyy", Locale.GERMANY), //
-                    createFormatter("dd-MMM-yyyy", Locale.GERMANY), //
                     createFormatter("d-LLL-yyyy", Locale.GERMANY), //
-                    createFormatter("dd-LLL-yyyy", Locale.GERMANY),//
                     createFormatter("d MMMM yy", Locale.GERMANY), //
-                    createFormatter("dd MMMM yy", Locale.GERMANY), //
                     createFormatter("d. MMMM yy", Locale.GERMANY), //
-                    createFormatter("dd. MMMM yy", Locale.GERMANY), //
                     createFormatter("d MMMM yyyy", Locale.GERMANY), //
-                    createFormatter("dd MMMM yyyy", Locale.GERMANY), //
                     createFormatter("d. MMMM yyyy", Locale.GERMANY), //
-                    createFormatter("dd. MMMM yyyy", Locale.GERMANY), //
                     createFormatter("yyyy-M-d", Locale.GERMANY), //
-                    createFormatter("yyyy-M-dd", Locale.GERMANY), //
-                    createFormatter("yyyy-MM-d", Locale.GERMANY), //
-                    createFormatter("yyyy-MM-dd", Locale.GERMANY), //
-                    createFormatter("d/MM/yyyy", Locale.GERMANY), //
-                    createFormatter("dd/MM/yyyy", Locale.GERMANY), //
                     createFormatter("d/M/yyyy", Locale.GERMANY), //
-                    createFormatter("dd/M/yyyy", Locale.GERMANY) };
+                    };
 
     // Date formatters with case-insensitive support for French
     private static final DateTimeFormatter[] DATE_FORMATTER_FRENCH = { //
                     createFormatter("d MMM yyyy", Locale.FRENCH), //
-                    createFormatter("dd MMM yyyy", Locale.FRENCH), //
                     createFormatter("d MMMM yyyy", Locale.FRENCH), //
-                    createFormatter("dd MMMM yyyy", Locale.FRENCH), //
                     createFormatter("d MMM. yyyy", Locale.FRENCH), //
-                    createFormatter("dd MMM. yyyy", Locale.FRENCH) };
+                    };
 
     // Date formatters with case-insensitive support for the United States
     private static final DateTimeFormatter[] DATE_FORMATTER_US = { //
                     createFormatter("d LLL yyyy", Locale.US), //
-                    createFormatter("dd LLL yyyy", Locale.US), //
                     createFormatter("d LLLL yyyy", Locale.US), //
-                    createFormatter("dd LLLL yyyy", Locale.US), //
                     createFormatter("d-LLL-yyyy", Locale.US), //
-                    createFormatter("dd-LLL-yyyy", Locale.US), //
-                    createFormatter("yyyyLLd", Locale.US), //
                     createFormatter("yyyyLLdd", Locale.US), //
                     createFormatter("yyyyLLLd", Locale.US), //
-                    createFormatter("yyyyLLLdd", Locale.US), //
                     createFormatter("LL-d-yy", Locale.US), //
-                    createFormatter("LL-dd-yy", Locale.US), //
                     createFormatter("LL-d-yyyy", Locale.US), //
-                    createFormatter("LL-dd-yyyy", Locale.US), //
                     createFormatter("LL/d/yy", Locale.US), //
-                    createFormatter("LL/dd/yy", Locale.US), //
                     createFormatter("LL/d/yyyy", Locale.US), //
-                    createFormatter("LL/dd/yyyy", Locale.US), //
                     createFormatter("LLL/d/yyyy", Locale.US), //
-                    createFormatter("LLL/dd/yyyy", Locale.US), //
                     createFormatter("LLL d, yyyy", Locale.US), //
-                    createFormatter("LLL dd, yyyy", Locale.US), //
                     createFormatter("LLLL/d/yyyy", Locale.US), //
-                    createFormatter("LLLL/dd/yyyy", Locale.US), //
                     createFormatter("LLLL d, yyyy", Locale.US), //
-                    createFormatter("LLLL dd, yyyy", Locale.US), //
                     };
 
     // Date formatters with case-insensitive support for Italian (Italy)
     private static final DateTimeFormatter[] DATE_FORMATTER_ITALY = {
                     createFormatter("d MMM yyyy", Locale.ITALY),
-                    createFormatter("dd MMM yyyy", Locale.ITALY),
                     createFormatter("d MMMM yyyy", Locale.ITALY),
-                    createFormatter("dd MMMM yyyy", Locale.ITALY),
                     createFormatter("d/MM/yyyy", Locale.ITALY),
-                    createFormatter("dd/MM/yyyy", Locale.ITALY)
             };
 
     // Date formatters with case-insensitive support for Canada
     private static final DateTimeFormatter[] DATE_FORMATTER_CANADA = { //
                     createFormatter("LLL d, yyyy", Locale.CANADA), //
                     createFormatter("LLL. d, yyyy", Locale.CANADA), //
-                    createFormatter("LLL dd, yyyy", Locale.CANADA), //
-                    createFormatter("LLL. dd, yyyy", Locale.CANADA) };
+                    };
 
     // Date formatters with case-insensitive support for Canadian French
     private static final DateTimeFormatter[] DATE_FORMATTER_CANADA_FRENCH = { //
                     createFormatter("d LLL yyyy", Locale.CANADA_FRENCH), //
-                    createFormatter("dd LLL yyyy", Locale.CANADA_FRENCH) //
                     };
 
     // Date formatters with case-insensitive support for Spanish (Spain)
     private static final DateTimeFormatter[] DATE_FORMATTER_SPAIN = { //
                     createFormatter("d/MM/yyyy", AdditionalLocales.SPAIN), //
-                    createFormatter("dd/MM/yyyy", AdditionalLocales.SPAIN), //
                     createFormatter("d MMM yyyy", AdditionalLocales.SPAIN), //
-                    createFormatter("dd MMM yyyy", AdditionalLocales.SPAIN), //
                     createFormatter("d MMMM yyyy", AdditionalLocales.SPAIN), //
-                    createFormatter("dd MMMM yyyy", AdditionalLocales.SPAIN), //
                     };
 
     // Date formatters with case-insensitive support for Spanish (Mexico)
     private static final DateTimeFormatter[] DATE_FORMATTER_MEXICO = { //
                     createFormatter("d MMM yyyy", AdditionalLocales.MEXICO), //
-                    createFormatter("dd MMM yyyy", AdditionalLocales.MEXICO), //
                     createFormatter("d MMMM yyyy", AdditionalLocales.MEXICO), //
-                    createFormatter("dd MMMM yyyy", AdditionalLocales.MEXICO), //
                     createFormatter("dd/MM/yy", AdditionalLocales.MEXICO) //
                     };
 
                     // Date formatters with case-insensitive support for Belgiun
     private static final DateTimeFormatter[] DATE_FORMATTER_BELGIAN = { //
                     createFormatter("d-MMM-yyyy", AdditionalLocales.BELGIAN), //
-                    createFormatter("dd-MMM-yyyy", AdditionalLocales.BELGIAN) //
                     };
 
     // Date formatters with case-insensitive support for the United Kingdom
     private static final DateTimeFormatter[] DATE_FORMATTER_UK = { //
                     createFormatter("d LLLL yyyy", Locale.UK), //
-                    createFormatter("dd LLLL yyyy", Locale.UK), //
                     createFormatter("d LLL yyyy", Locale.UK), //
-                    createFormatter("dd LLL yyyy", Locale.UK), //
                     createFormatter("d-LLL-yyyy", Locale.UK), //
-                    createFormatter("dd-LLL-yyyy", Locale.UK), //
-                    createFormatter("LL/d/yyyy", Locale.UK), //
-                    createFormatter("LL/dd/yyyy", Locale.UK), //
                     createFormatter("L/d/yyyy", Locale.UK), //
-                    createFormatter("L/dd/yyyy", Locale.UK), //
                     createFormatter("d.LL.yyyy", Locale.UK), //
-                    createFormatter("dd.LL.yyyy", Locale.UK), //
                     createFormatter("LLL/d/yyyy", Locale.UK), //
-                    createFormatter("LLL/dd/yyyy", Locale.UK), //
                     createFormatter("LLLL/d/yyyy", Locale.UK), //
-                    createFormatter("LLLL/dd/yyyy", Locale.UK) //
                     };
 
     // Map associating locales with their respective date formatters
@@ -205,49 +149,26 @@ public class ExtractorUtils
     // DateTime formatters with case-insensitive support for various locales
     private static final DateTimeFormatter[] DATE_TIME_FORMATTER = { //
                     createFormatter("d.M.yyyy HH:mm", Locale.GERMANY), //
-                    createFormatter("dd.M.yyyy HH:mm", Locale.GERMANY), //
                     createFormatter("d-MM-yyyy HH:mm", Locale.GERMANY), //
-                    createFormatter("dd-MM-yyyy HH:mm", Locale.GERMANY), //
-                    createFormatter("d-MM-yyyy HH:mm", Locale.GERMANY), //
-                    createFormatter("dd-MM-yyyy HH:mm", Locale.GERMANY), //
                     createFormatter("d-MM-yyyy HH:mm:ss", Locale.GERMANY), //
-                    createFormatter("dd-MM-yyyy HH:mm:ss", Locale.GERMANY), //
                     createFormatter("d.MM.yyyy HH.mm.ss", Locale.GERMANY), //
-                    createFormatter("dd.MM.yyyy HH.mm.ss", Locale.GERMANY), //
                     createFormatter("d.MM.yyyy H:mm:ss", Locale.GERMANY), //
-                    createFormatter("dd.MM.yyyy H:mm:ss", Locale.GERMANY), //
                     createFormatter("d.MM.yy HH:mm:ss", Locale.GERMANY), //
-                    createFormatter("dd.MM.yy HH:mm:ss", Locale.GERMANY), //
                     createFormatter("d LLL yyyy HH:mm:ss", Locale.GERMANY), //
-                    createFormatter("dd LLL yyyy HH:mm:ss", Locale.GERMANY), //
                     createFormatter("d-LLL-yyyy HH:mm:ss", Locale.GERMANY), //
-                    createFormatter("dd-LLL-yyyy HH:mm:ss", Locale.GERMANY), //
                     createFormatter("d MMMM yyyy HH:mm:ss", Locale.GERMANY), //
-                    createFormatter("dd MMMM yyyy HH:mm:ss", Locale.GERMANY), //
-                    createFormatter("d. MMMM yyyy HH:mm:ss", Locale.GERMANY), //
-                    createFormatter("dd. MMMM yyyy HH:mm:ss", Locale.GERMANY), //
+                    createFormatter("d. MMMM yyyy H:mm:ss", Locale.GERMANY), //
                     createFormatter("d.M.yyyy HH:mm:ss", Locale.GERMANY), //
-                    createFormatter("dd.M.yyyy HH:mm:ss", Locale.GERMANY), //
                     createFormatter("d/MM/yyyy HH:mm:ss", Locale.GERMANY), //
-                    createFormatter("dd/MM/yyyy HH:mm:ss", Locale.GERMANY), //
                     createFormatter("LLL d, yyyy hh:mm:ss a", Locale.US), //
-                    createFormatter("LLL dd, yyyy hh:mm:ss a", Locale.US), //
                     createFormatter("yyyy-LL-d HH:mm:ss", Locale.US), //
-                    createFormatter("yyyy-LL-dd HH:mm:ss", Locale.US), //
-                    createFormatter("yyyyLLd HHmmss", Locale.US), //
                     createFormatter("yyyyLLdd HHmmss", Locale.US), //
                     createFormatter("d/LL/yyyy HH:mm", Locale.UK), //
-                    createFormatter("dd/LL/yyyy HH:mm", Locale.UK), //
                     createFormatter("d.LL.yyyy hh:mm:ss a", Locale.UK), //
-                    createFormatter("dd.LL.yyyy hh:mm:ss a", Locale.UK), //
                     createFormatter("d LLL yyyy HH:mm:ss", Locale.UK), //
-                    createFormatter("dd LLL yyyy HH:mm:ss", Locale.UK), //
                     createFormatter("d-LLL-yyyy HH:mm:ss", Locale.UK), //
-                    createFormatter("dd-LLL-yyyy HH:mm:ss", Locale.UK), //
                     createFormatter("d/LL/yy HH.mm", Locale.UK), //
-                    createFormatter("dd/LL/yy HH.mm", Locale.UK), //
                     createFormatter("d/MM/yyyy HH.mm.ss", AdditionalLocales.SPAIN), //
-                    createFormatter("dd/MM/yyyy HH.mm.ss", AdditionalLocales.SPAIN), //
                     };
 
     // Time formatters with case-insensitive support for various locales
@@ -345,8 +266,12 @@ public class ExtractorUtils
 
     public static long convertToNumberLong(String value, Values<Long> valueType, String language, String country)
     {
-        var newNumberFormat = (DecimalFormat) NumberFormat
-                        .getInstance(Locale.forLanguageTag(language + "-" + country));
+        return convertToNumberLong(value, valueType, Locale.forLanguageTag(language + "-" + country));
+    }
+
+    public static long convertToNumberLong(String value, Values<Long> valueType, Locale locale)
+    {
+        var newNumberFormat = (DecimalFormat) NumberFormat.getInstance(locale);
 
         /**
          * @formatter:off
@@ -369,7 +294,7 @@ public class ExtractorUtils
          */
         value = trim(value).replaceAll("\\s", "");
 
-        if ("CH".equals(country))
+        if ("CH".equals(locale.getCountry()))
         {
             /***
              * The group separator for language format German, region
@@ -446,9 +371,111 @@ public class ExtractorUtils
         }
     }
 
+    public static long asShares(String value, Locale locale)
+    {
+        return convertToNumberLong(value, Values.Share, locale);
+    }
+    
     public static long asShares(String value, String language, String country)
     {
         return convertToNumberLong(value, Values.Share, language, country);
+    }
+
+    public static BigDecimal convertToNumberBigDecimal(String value, Values<Long> valueType, Locale locale)
+    {
+        return convertToNumberBigDecimal(value, valueType, locale.getLanguage(), locale.getCountry());
+    }
+
+    /**
+     * Guesses the locale of a formatted number so that it can be parsed with
+     * {@link #convertToNumberLong} / {@link #convertToNumberBigDecimal}.
+     *
+     * @formatter:off
+     * Detection order:
+     *  - Swiss apostrophe group separator (12'345.67)             -> de/CH
+     *  - both '.' and ',' present: the right-most one is decimal  -> '.' last = en/US, ',' last = de/DE
+     *  - a single separator that repeats (1.234.567)             -> it is the group separator: dots = de/DE, commas = en/US
+     *  - a single dot (0.5, 1.262, 63.726878)                    -> decimal point en/US
+     *  - a single comma otherwise (1,25)                         -> decimal point de/DE
+     *  - no separator                                            -> fallback
+     * @formatter:on
+     */
+    public static Locale guessNumberLocale(String value, Locale fallback)
+    {
+        var v = trim(value).replaceAll("\\s", "");
+
+        if (v.indexOf('\'') >= 0)
+            return Locale.of("de", "CH");
+
+        var hasDot = v.indexOf('.') >= 0;
+        var hasComma = v.indexOf(',') >= 0;
+
+        if (hasDot && hasComma)
+            return v.lastIndexOf('.') > v.lastIndexOf(',') ? Locale.US : Locale.GERMANY;
+
+        if (hasDot)
+        {
+            // repeated dot = grouping
+            if (v.indexOf('.') != v.lastIndexOf('.'))
+                return Locale.GERMANY;
+            return Locale.US;
+        }
+
+        if (hasComma)
+        {
+            // repeated comma = grouping
+            if (v.indexOf(',') != v.lastIndexOf(','))
+                return Locale.US;
+            return Locale.GERMANY;
+        }
+
+        return fallback;
+    }
+
+    /**
+     * Reliably detects the locale of a formatted number so that it can be
+     * parsed with {@link #convertToNumberLong} /
+     * {@link #convertToNumberBigDecimal}. Returns {@link Optional#empty()} if
+     * the value does not contain enough information.
+     */
+    public static Optional<Locale> detectNumberLocale(String value)
+    {
+        var v = trim(value).replaceAll("\\s", "");
+
+        if (v.indexOf('\'') >= 0)
+            return Optional.of(Locale.of("de", "CH"));
+
+        var hasDot = v.indexOf('.') >= 0;
+        var hasComma = v.indexOf(',') >= 0;
+
+        if (hasDot && hasComma)
+            return Optional.of(v.lastIndexOf('.') > v.lastIndexOf(',') ? Locale.US : Locale.GERMANY);
+
+        if (hasDot)
+        {
+            // repeated dot = grouping
+            if (v.indexOf('.') != v.lastIndexOf('.'))
+                return Optional.of(Locale.GERMANY);
+
+            if (v.length() - v.lastIndexOf('.') - 1 == 3)
+                return Optional.empty();
+
+            return Optional.of(Locale.US);
+        }
+
+        if (hasComma)
+        {
+            // repeated comma = grouping
+            if (v.indexOf(',') != v.lastIndexOf(','))
+                return Optional.of(Locale.US);
+
+            if (v.length() - v.lastIndexOf(',') - 1 == 3)
+                return Optional.empty();
+
+            return Optional.of(Locale.GERMANY);
+        }
+
+        return Optional.empty();
     }
 
     public static LocalDateTime asDate(String value, Locale... hints)

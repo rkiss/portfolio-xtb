@@ -14,6 +14,8 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasSource;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasTaxes;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasTicker;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasWkn;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.purchase;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.sale;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.security;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.taxes;
 import static name.abuchen.portfolio.datatransfer.ExtractorTestUtilities.countAccountTransactions;
@@ -722,6 +724,7 @@ public class DZBankGruppePDFExtractorTest
         assertThat(transaction.getType(), is(AccountTransaction.Type.DIVIDENDS));
 
         assertThat(transaction.getDateTime(), is(LocalDateTime.parse("2021-06-10T00:00")));
+        assertThat(transaction.getExDate(), is(LocalDateTime.parse("2021-05-31T00:00")));
         assertThat(transaction.getShares(), is(Values.Share.factorize(17)));
         assertThat(transaction.getSource(), is("Dividende01.txt"));
         assertNull(transaction.getNote());
@@ -769,6 +772,7 @@ public class DZBankGruppePDFExtractorTest
         assertThat(transaction.getType(), is(AccountTransaction.Type.DIVIDENDS));
 
         assertThat(transaction.getDateTime(), is(LocalDateTime.parse("2021-06-10T00:00")));
+        assertThat(transaction.getExDate(), is(LocalDateTime.parse("2021-05-31T00:00")));
         assertThat(transaction.getShares(), is(Values.Share.factorize(17)));
         assertThat(transaction.getSource(), is("Dividende01.txt"));
         assertNull(transaction.getNote());
@@ -821,6 +825,7 @@ public class DZBankGruppePDFExtractorTest
         assertThat(transaction.getType(), is(AccountTransaction.Type.DIVIDENDS));
 
         assertThat(transaction.getDateTime(), is(LocalDateTime.parse("2021-03-17T00:00")));
+        assertThat(transaction.getExDate(), is(LocalDateTime.parse("2021-02-26T00:00")));
         assertThat(transaction.getShares(), is(Values.Share.factorize(205)));
         assertThat(transaction.getSource(), is("Dividende02.txt"));
         assertThat(transaction.getNote(), is("Quartalsdividende"));
@@ -868,6 +873,7 @@ public class DZBankGruppePDFExtractorTest
         assertThat(transaction.getType(), is(AccountTransaction.Type.DIVIDENDS));
 
         assertThat(transaction.getDateTime(), is(LocalDateTime.parse("2021-03-17T00:00")));
+        assertThat(transaction.getExDate(), is(LocalDateTime.parse("2021-02-26T00:00")));
         assertThat(transaction.getShares(), is(Values.Share.factorize(205)));
         assertThat(transaction.getSource(), is("Dividende02.txt"));
         assertThat(transaction.getNote(), is("Quartalsdividende"));
@@ -920,6 +926,7 @@ public class DZBankGruppePDFExtractorTest
         assertThat(transaction.getType(), is(AccountTransaction.Type.DIVIDENDS));
 
         assertThat(transaction.getDateTime(), is(LocalDateTime.parse("2021-02-08T00:00")));
+        assertThat(transaction.getExDate(), is(LocalDateTime.parse("2021-02-04T00:00")));
         assertThat(transaction.getShares(), is(Values.Share.factorize(160)));
         assertThat(transaction.getSource(), is("Dividende03.txt"));
         assertNull(transaction.getNote());
@@ -965,6 +972,7 @@ public class DZBankGruppePDFExtractorTest
         assertThat(transaction.getType(), is(AccountTransaction.Type.DIVIDENDS));
 
         assertThat(transaction.getDateTime(), is(LocalDateTime.parse("2021-03-24T00:00")));
+        assertThat(transaction.getExDate(), is(LocalDateTime.parse("2021-03-18T00:00")));
         assertThat(transaction.getShares(), is(Values.Share.factorize(350)));
         assertThat(transaction.getSource(), is("Dividende04.txt"));
         assertNull(transaction.getNote());
@@ -1011,6 +1019,7 @@ public class DZBankGruppePDFExtractorTest
         assertThat(transaction.getType(), is(AccountTransaction.Type.DIVIDENDS));
 
         assertThat(transaction.getDateTime(), is(LocalDateTime.parse("2021-03-24T00:00")));
+        assertThat(transaction.getExDate(), is(LocalDateTime.parse("2021-03-18T00:00")));
         assertThat(transaction.getShares(), is(Values.Share.factorize(350)));
         assertThat(transaction.getSource(), is("Dividende04.txt"));
         assertNull(transaction.getNote());
@@ -1062,6 +1071,7 @@ public class DZBankGruppePDFExtractorTest
         assertThat(transaction.getType(), is(AccountTransaction.Type.DIVIDENDS));
 
         assertThat(transaction.getDateTime(), is(LocalDateTime.parse("2021-06-23T00:00")));
+        assertThat(transaction.getExDate(), is(LocalDateTime.parse("2021-06-21T00:00")));
         assertThat(transaction.getShares(), is(Values.Share.factorize(250)));
         assertThat(transaction.getSource(), is("Dividende05.txt"));
         assertNull(transaction.getNote());
@@ -1107,6 +1117,7 @@ public class DZBankGruppePDFExtractorTest
         assertThat(transaction.getType(), is(AccountTransaction.Type.DIVIDENDS));
 
         assertThat(transaction.getDateTime(), is(LocalDateTime.parse("2022-06-21T00:00")));
+        assertThat(transaction.getExDate(), is(LocalDateTime.parse("2022-06-08T00:00")));
         assertThat(transaction.getShares(), is(Values.Share.factorize(102)));
         assertThat(transaction.getSource(), is("Dividende06.txt"));
         assertNull(transaction.getNote());
@@ -1154,6 +1165,7 @@ public class DZBankGruppePDFExtractorTest
         assertThat(transaction.getType(), is(AccountTransaction.Type.DIVIDENDS));
 
         assertThat(transaction.getDateTime(), is(LocalDateTime.parse("2022-06-21T00:00")));
+        assertThat(transaction.getExDate(), is(LocalDateTime.parse("2022-06-08T00:00")));
         assertThat(transaction.getShares(), is(Values.Share.factorize(102)));
         assertThat(transaction.getSource(), is("Dividende06.txt"));
         assertNull(transaction.getNote());
@@ -1206,6 +1218,7 @@ public class DZBankGruppePDFExtractorTest
         assertThat(transaction.getType(), is(AccountTransaction.Type.DIVIDENDS));
 
         assertThat(transaction.getDateTime(), is(LocalDateTime.parse("2022-09-30T00:00")));
+        assertThat(transaction.getExDate(), is(LocalDateTime.parse("2022-07-28T00:00")));
         assertThat(transaction.getShares(), is(Values.Share.factorize(1400)));
         assertThat(transaction.getSource(), is("Dividende07.txt"));
         assertThat(transaction.getNote(), is("Zwischendividende"));
@@ -1253,6 +1266,7 @@ public class DZBankGruppePDFExtractorTest
         assertThat(transaction.getType(), is(AccountTransaction.Type.DIVIDENDS));
 
         assertThat(transaction.getDateTime(), is(LocalDateTime.parse("2022-09-30T00:00")));
+        assertThat(transaction.getExDate(), is(LocalDateTime.parse("2022-07-28T00:00")));
         assertThat(transaction.getShares(), is(Values.Share.factorize(1400)));
         assertThat(transaction.getSource(), is("Dividende07.txt"));
         assertThat(transaction.getNote(), is("Zwischendividende"));
@@ -3008,5 +3022,47 @@ public class DZBankGruppePDFExtractorTest
                         is(Money.of("EUR", Values.Amount.factorize(0.00))));
         assertThat(entry.getPortfolioTransaction().getUnitSum(Unit.Type.FEE),
                         is(Money.of("EUR", Values.Amount.factorize(0.00))));
+    }
+
+    @Test
+    public void testUmsatzuebersicht13()
+    {
+        var extractor = new DZBankGruppePDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Umsatzuebersicht13.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(2L));
+        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(3));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("DE000A1W2CK8"), hasWkn(null), hasTicker(null), //
+                        hasName("GLS Bank Aktienfonds Inhaber-Anteil"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check sale transaction
+        assertThat(results, hasItem(sale( //
+                        hasDate("2026-01-06T00:00"), hasShares(2.560), //
+                        hasSource("Umsatzuebersicht13.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 198.99), hasGrossValue("EUR", 200.00), //
+                        hasTaxes("EUR", 1.01), hasFees("EUR", 0.00))));
+
+        // check purchase transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-01-27T00:00"), hasShares(2.541), //
+                        hasSource("Umsatzuebersicht13.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 200.00), hasGrossValue("EUR", 200.00), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
     }
 }

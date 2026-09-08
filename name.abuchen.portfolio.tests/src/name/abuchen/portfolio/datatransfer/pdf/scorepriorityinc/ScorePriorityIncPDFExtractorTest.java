@@ -776,14 +776,14 @@ public class ScorePriorityIncPDFExtractorTest
         assertThat(security6.getName(), is("Orion Office Reit Inc Com"));
         assertThat(security6.getCurrencyCode(), is("USD"));
 
-        // check cancellation (Storno) (CUSIP is to short) transaction
+        // check cancellation (Storno) (CUSIP is too short) transaction
         var cancellation = (TransactionItem) results.stream() //
                         .filter(i -> i.isFailure()) //
                         .filter(TransactionItem.class::isInstance) //
                         .findFirst().orElseThrow(IllegalArgumentException::new);
 
         assertThat(((AccountTransaction) cancellation.getSubject()).getType(), is(AccountTransaction.Type.FEES));
-        assertThat(cancellation.getFailureMessage(), is(MessageFormat.format(Messages.MsgErrorInvalidWKN, "Tsvt")));
+        assertThat(cancellation.getFailureMessage(), is(MessageFormat.format(Messages.MsgErrorInvalidWKN, "09609")));
 
         assertThat(((Transaction) cancellation.getSubject()).getDateTime(),
                         is(LocalDateTime.parse("2021-11-05T00:00")));

@@ -40,11 +40,7 @@ public class N26BankAGPDFExtractor extends AbstractPDFExtractor
 
         pdfTransaction //
 
-                        .subject(() -> {
-                            var accountTransaction = new AccountTransaction();
-                            accountTransaction.setType(AccountTransaction.Type.DEPOSIT);
-                            return accountTransaction;
-                        })
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.DEPOSIT))
 
                         // @formatter:off
                         // Max Mustermann 19.06.2024 +5.000,00€
@@ -68,6 +64,11 @@ public class N26BankAGPDFExtractor extends AbstractPDFExtractor
                             if (t.getCurrencyCode() != null && t.getAmount() != 0)
                                 return new TransactionItem(t);
 
+                            // No test case available for a transaction with
+                            // zero amount. It is a monthly account statement,
+                            // therefore reporting a skip transaction only
+                            // because there are no deposits or withdrawals this
+                            // months is debatable.
                             return null;
                         });
     }
@@ -85,11 +86,7 @@ public class N26BankAGPDFExtractor extends AbstractPDFExtractor
 
         pdfTransaction //
 
-                        .subject(() -> {
-                            var accountTransaction = new AccountTransaction();
-                            accountTransaction.setType(AccountTransaction.Type.INTEREST);
-                            return accountTransaction;
-                        })
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.INTEREST))
 
                         .oneOf( //
                                         // @formatter:off
@@ -152,6 +149,11 @@ public class N26BankAGPDFExtractor extends AbstractPDFExtractor
                             if (t.getCurrencyCode() != null && t.getAmount() != 0)
                                 return new TransactionItem(t);
 
+                            // No test case available for a transaction with
+                            // zero amount. It is a monthly account statement,
+                            // therefore reporting a skip transaction only
+                            // because there are no interest payments this
+                            // months is debatable.
                             return null;
                         });
 

@@ -57,6 +57,7 @@ import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityEvent;
 import name.abuchen.portfolio.model.SecurityPrice;
+import name.abuchen.portfolio.model.TaxesAndFees;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.Transaction.Unit;
 import name.abuchen.portfolio.model.TransactionPair;
@@ -74,6 +75,7 @@ import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.DropDown;
 import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.chart.ChartColorWheel;
+import name.abuchen.portfolio.ui.util.chart.ChartLineWidth;
 import name.abuchen.portfolio.ui.util.chart.TimelineChartToolTip;
 import name.abuchen.portfolio.ui.util.chart.TimelineSeriesModel;
 import name.abuchen.portfolio.ui.util.format.AxisTickPercentNumberFormat;
@@ -367,26 +369,26 @@ public class SecuritiesChart
 
     private Color colorSharesHeld = Colors.getColor(235, 201, 52); // #EBC934
 
-    private static final Color colorFifoPurchasePrice = Colors.getColor(226, 122, 121); // #E27A79
-    private static final Color colorMovingAveragePurchasePrice = Colors.getColor(150, 82, 81); // #965251
-    private static final Color colorBollingerBands = Colors.getColor(201, 141, 68); // #C98D44
-    private static final Color colorMACD = Colors.getColor(226, 155, 200); // #E29BC8
+    private Color colorFifoPurchasePrice = Colors.getColor(226, 122, 121); // #E27A79
+    private Color colorMovingAveragePurchasePrice = Colors.getColor(150, 82, 81); // #965251
+    private Color colorBollingerBands = Colors.getColor(201, 141, 68); // #C98D44
+    private Color colorMACD = Colors.getColor(226, 155, 200); // #E29BC8
 
-    private static final Color colorSMA1 = Colors.getColor(179, 107, 107); // #B36B6B
-    private static final Color colorSMA2 = Colors.getColor(179, 167, 107); // #B3A76B
-    private static final Color colorSMA3 = Colors.getColor(131, 179, 107); // #83B36B
-    private static final Color colorSMA4 = Colors.getColor(107, 179, 143); // #6BB38F
-    private static final Color colorSMA5 = Colors.getColor(107, 155, 179); // #6B9BB3
-    private static final Color colorSMA6 = Colors.getColor(119, 107, 179); // #776BB3
-    private static final Color colorSMA7 = Colors.getColor(179, 107, 179); // #B36BB3
+    private Color colorSMA1 = Colors.getColor(179, 107, 107); // #B36B6B
+    private Color colorSMA2 = Colors.getColor(179, 167, 107); // #B3A76B
+    private Color colorSMA3 = Colors.getColor(131, 179, 107); // #83B36B
+    private Color colorSMA4 = Colors.getColor(107, 179, 143); // #6BB38F
+    private Color colorSMA5 = Colors.getColor(107, 155, 179); // #6B9BB3
+    private Color colorSMA6 = Colors.getColor(119, 107, 179); // #776BB3
+    private Color colorSMA7 = Colors.getColor(179, 107, 179); // #B36BB3
 
-    private static final Color colorEMA1 = Colors.getColor(200, 107, 107); // #C86B6B
-    private static final Color colorEMA2 = Colors.getColor(200, 167, 107); // #C8A76B
-    private static final Color colorEMA3 = Colors.getColor(131, 200, 107); // #83C86B
-    private static final Color colorEMA4 = Colors.getColor(107, 200, 143); // #6BC88F
-    private static final Color colorEMA5 = Colors.getColor(107, 155, 200); // #6B9BC8
-    private static final Color colorEMA6 = Colors.getColor(119, 107, 200); // #776BC8
-    private static final Color colorEMA7 = Colors.getColor(200, 107, 200); // #C86BB3
+    private Color colorEMA1 = Colors.getColor(200, 107, 107); // #C86B6B
+    private Color colorEMA2 = Colors.getColor(200, 167, 107); // #C8A76B
+    private Color colorEMA3 = Colors.getColor(131, 200, 107); // #83C86B
+    private Color colorEMA4 = Colors.getColor(107, 200, 143); // #6BC88F
+    private Color colorEMA5 = Colors.getColor(107, 155, 200); // #6B9BC8
+    private Color colorEMA6 = Colors.getColor(119, 107, 200); // #776BC8
+    private Color colorEMA7 = Colors.getColor(200, 107, 200); // #C86BC8
 
     private static final String PREF_KEY = "security-chart-details"; //$NON-NLS-1$
 
@@ -524,6 +526,96 @@ public class SecuritiesChart
     public void setSharesHeldColor(Color color)
     {
         this.colorSharesHeld = color;
+    }
+
+    public void setFifoPurchasePriceColor(Color color)
+    {
+        this.colorFifoPurchasePrice = color;
+    }
+
+    public void setMovingAveragePurchasePriceColor(Color color)
+    {
+        this.colorMovingAveragePurchasePrice = color;
+    }
+
+    public void setBollingerBandsColor(Color color)
+    {
+        this.colorBollingerBands = color;
+    }
+
+    public void setMacdColor(Color color)
+    {
+        this.colorMACD = color;
+    }
+
+    public void setSma1Color(Color color)
+    {
+        this.colorSMA1 = color;
+    }
+
+    public void setSma2Color(Color color)
+    {
+        this.colorSMA2 = color;
+    }
+
+    public void setSma3Color(Color color)
+    {
+        this.colorSMA3 = color;
+    }
+
+    public void setSma4Color(Color color)
+    {
+        this.colorSMA4 = color;
+    }
+
+    public void setSma5Color(Color color)
+    {
+        this.colorSMA5 = color;
+    }
+
+    public void setSma6Color(Color color)
+    {
+        this.colorSMA6 = color;
+    }
+
+    public void setSma7Color(Color color)
+    {
+        this.colorSMA7 = color;
+    }
+
+    public void setEma1Color(Color color)
+    {
+        this.colorEMA1 = color;
+    }
+
+    public void setEma2Color(Color color)
+    {
+        this.colorEMA2 = color;
+    }
+
+    public void setEma3Color(Color color)
+    {
+        this.colorEMA3 = color;
+    }
+
+    public void setEma4Color(Color color)
+    {
+        this.colorEMA4 = color;
+    }
+
+    public void setEma5Color(Color color)
+    {
+        this.colorEMA5 = color;
+    }
+
+    public void setEma6Color(Color color)
+    {
+        this.colorEMA6 = color;
+    }
+
+    public void setEma7Color(Color color)
+    {
+        this.colorEMA7 = color;
     }
 
     public Client getClient()
@@ -794,6 +886,8 @@ public class SecuritiesChart
         subMenuChartSettings.add(addMenuAction(ChartDetails.SHOW_PERCENTAGE_AXIS));
         subMenuChartSettings.add(addMenuAction(ChartDetails.SHOW_MAIN_HORIZONTAL_LINES));
         subMenuChartSettings.add(addMenuAction(ChartDetails.SHOW_PERCENTAGE_HORIZONTAL_LINES));
+        subMenuChartSettings.add(new Separator());
+        ChartLineWidth.addMenu(subMenuChartSettings);
         manager.add(subMenuChartScaling);
         manager.add(subMenuChartDevelopment);
         manager.add(subMenuChartMarker);
@@ -1072,8 +1166,8 @@ public class SecuritiesChart
                 lineSeries.setSymbolType(PlotSymbolType.NONE);
                 Color color = isSingleSecurityMode ? colorQuote : new Color(colorWheel.getRGB(security));
                 boolean enableArea = !showAreaRelativeToFirstQuote && isSingleSecurityMode;
-                configureSeriesPainter(lineSeries, dates, values, color, 2, LineStyle.SOLID, enableArea,
-                                !isSingleSecurityMode);
+                configureSeriesPainter(lineSeries, dates, values, color, ChartLineWidth.get(), LineStyle.SOLID,
+                                enableArea, !isSingleSecurityMode);
 
                 chart.adjustRange();
 
@@ -1274,7 +1368,7 @@ public class SecuritiesChart
             ILineSeries<Integer> lineSeriesLimit = (ILineSeries<Integer>) chart.getSeriesSet()
                             .createSeries(SeriesType.LINE, lineID);
             lineSeriesLimit.setDataModel(new TimelineSeriesModel(dates, values));
-            lineSeriesLimit.setLineWidth(2);
+            lineSeriesLimit.setLineWidth(ChartLineWidth.get());
             lineSeriesLimit.setLineStyle(LineStyle.DASH);
             lineSeriesLimit.enableArea(false);
             lineSeriesLimit.setSymbolType(PlotSymbolType.NONE);
@@ -1299,7 +1393,7 @@ public class SecuritiesChart
                         lineID);
         lineSeriesSMA.setDataModel(new TimelineSeriesModel(smaLines.getDates(), smaLines.getValues()));
 
-        lineSeriesSMA.setLineWidth(2);
+        lineSeriesSMA.setLineWidth(ChartLineWidth.get());
         lineSeriesSMA.enableArea(false);
         lineSeriesSMA.setSymbolType(PlotSymbolType.NONE);
         lineSeriesSMA.setAntialias(swtAntialias);
@@ -1321,7 +1415,7 @@ public class SecuritiesChart
         ILineSeries<Integer> lineSeriesEMA = (ILineSeries<Integer>) chart.getSeriesSet().createSeries(SeriesType.LINE,
                         lineID);
         lineSeriesEMA.setDataModel(new TimelineSeriesModel(emaLines.getDates(), emaLines.getValues()));
-        lineSeriesEMA.setLineWidth(2);
+        lineSeriesEMA.setLineWidth(ChartLineWidth.get());
         lineSeriesEMA.enableArea(false);
         lineSeriesEMA.setSymbolType(PlotSymbolType.NONE);
         lineSeriesEMA.setAntialias(swtAntialias);
@@ -1694,7 +1788,7 @@ public class SecuritiesChart
                         .setDataModel(new TimelineSeriesModel(lowerBand.getDates(), lowerBand.getValues()));
 
         lineSeriesBollingerBandsLowerBand.setLineStyle(LineStyle.SOLID);
-        lineSeriesBollingerBandsLowerBand.setLineWidth(2);
+        lineSeriesBollingerBandsLowerBand.setLineWidth(ChartLineWidth.get());
         lineSeriesBollingerBandsLowerBand.setSymbolType(PlotSymbolType.NONE);
         lineSeriesBollingerBandsLowerBand.setAntialias(swtAntialias);
         lineSeriesBollingerBandsLowerBand.setLineColor(colorBollingerBands);
@@ -1709,7 +1803,7 @@ public class SecuritiesChart
         lineSeriesBollingerBandsMiddleBand
                         .setDataModel(new TimelineSeriesModel(middleBand.getDates(), middleBand.getValues()));
 
-        lineSeriesBollingerBandsMiddleBand.setLineWidth(2);
+        lineSeriesBollingerBandsMiddleBand.setLineWidth(ChartLineWidth.get());
         lineSeriesBollingerBandsMiddleBand.setLineStyle(LineStyle.DOT);
         lineSeriesBollingerBandsMiddleBand.setSymbolType(PlotSymbolType.NONE);
         lineSeriesBollingerBandsMiddleBand.setAntialias(swtAntialias);
@@ -1725,7 +1819,7 @@ public class SecuritiesChart
         lineSeriesBollingerBandsUpperBand
                         .setDataModel(new TimelineSeriesModel(upperBand.getDates(), upperBand.getValues()));
 
-        lineSeriesBollingerBandsUpperBand.setLineWidth(2);
+        lineSeriesBollingerBandsUpperBand.setLineWidth(ChartLineWidth.get());
         lineSeriesBollingerBandsUpperBand.setLineStyle(LineStyle.SOLID);
         lineSeriesBollingerBandsUpperBand.setSymbolType(PlotSymbolType.NONE);
         lineSeriesBollingerBandsUpperBand.setAntialias(swtAntialias);
@@ -1768,7 +1862,7 @@ public class SecuritiesChart
                             new TimelineSeriesModel(macdLines.get().getDates(), macdLines.get().getValues()));
 
             lineSeriesMacd.setLineStyle(LineStyle.SOLID);
-            lineSeriesMacd.setLineWidth(2);
+            lineSeriesMacd.setLineWidth(ChartLineWidth.get());
             lineSeriesMacd.enableArea(false);
             lineSeriesMacd.setSymbolType(PlotSymbolType.NONE);
             lineSeriesMacd.setAntialias(swtAntialias);
@@ -1787,7 +1881,7 @@ public class SecuritiesChart
                             new TimelineSeriesModel(signalLines.get().getDates(), signalLines.get().getValues()));
 
             lineSeriesSignal.setLineStyle(LineStyle.DOT);
-            lineSeriesSignal.setLineWidth(2);
+            lineSeriesSignal.setLineWidth(ChartLineWidth.get());
             lineSeriesSignal.enableArea(false);
             lineSeriesSignal.setSymbolType(PlotSymbolType.NONE);
             lineSeriesSignal.setAntialias(swtAntialias);
@@ -1902,8 +1996,8 @@ public class SecuritiesChart
         series.setYAxisId(0);
         series.enableStep(true);
 
-        configureSeriesPainter(series, dates.toArray(new LocalDate[0]), Doubles.toArray(values), color, 2,
-                        LineStyle.SOLID, false, seriesCounter == 0);
+        configureSeriesPainter(series, dates.toArray(new LocalDate[0]), Doubles.toArray(values), color,
+                        ChartLineWidth.get(), LineStyle.SOLID, false, seriesCounter == 0);
 
         setupTooltipDisplayCalculatedQuote(label);
     }
@@ -1929,18 +2023,7 @@ public class SecuritiesChart
         if (r.isEmpty())
             return Optional.empty();
 
-        Quote purchasePricePerShare;
-        switch (costMethod)
-        {
-            case FIFO:
-                purchasePricePerShare = r.get().getFifoCostPerSharesHeld().get();
-                break;
-            case MOVING_AVERAGE:
-                purchasePricePerShare = r.get().getMovingAverageCostPerSharesHeld().get();
-                break;
-            default:
-                throw new IllegalArgumentException("unsupported cost method: " + costMethod); //$NON-NLS-1$
-        }
+        Quote purchasePricePerShare = r.get().getCostPerSharesHeld(costMethod, TaxesAndFees.NOT_INCLUDED);
 
         return purchasePricePerShare.isZero() ? Optional.empty()
                         : Optional.of(purchasePricePerShare.getAmount() / Values.Quote.divider());

@@ -138,6 +138,11 @@ public abstract class Transaction implements Annotated, Adaptable
             return true;
         }
 
+        /**
+         * Creates one weighted, independently rounded piece. This is lossy for
+         * partitions; use Apportionment plus {@link #piece(long, long)} when
+         * pieces must reconcile.
+         */
         public Unit split(double weight)
         {
             Money newAmount = Money.of(amount.getCurrencyCode(), Math.round(amount.getAmount() * weight));
@@ -145,13 +150,27 @@ public abstract class Transaction implements Annotated, Adaptable
             if (forex == null)
                 return new Unit(type, newAmount);
 
-            // when splitting units with forex currency values, small amounts
-            // can lead to rounding errors for which the validity check in the
-            // constructor would throw an exception. We accept the rounding
-            // errors when splitting an unit, e.g. when grouping by taxonomy
-
             Money newForex = Money.of(forex.getCurrencyCode(), Math.round(forex.getAmount() * weight));
             return new Unit(type, newAmount, newForex, exchangeRate, false);
+        }
+
+        /**
+         * Creates an apportioned copy, preserving type and exchange rate. The
+         * forex amount is ignored when this unit has none.
+         */
+        public Unit piece(long newAmount, long newForexAmount)
+        {
+            Money amountOfPiece = Money.of(amount.getCurrencyCode(), newAmount);
+
+            if (forex == null)
+                return new Unit(type, amountOfPiece);
+
+            // Apportioned amount and forex can still disagree with the
+            // unchanged rate by more than the constructor tolerance for small
+            // values.
+
+            Money forexOfPiece = Money.of(forex.getCurrencyCode(), newForexAmount);
+            return new Unit(type, amountOfPiece, forexOfPiece, exchangeRate, false);
         }
 
         public Type getType()
@@ -198,6 +217,18 @@ public abstract class Transaction implements Annotated, Adaptable
         @Override
         public int compare(Transaction t1, Transaction t2)
         {
+            // Adding more debugging information to the exception thrown. We
+            // cannot use the toString method because it might also fail to
+            // construct a proper string.
+
+            if (t1.getDateTime() == null)
+                throw new NullPointerException(
+                                String.format("%s %s is missing a date", t1.getClass().getSimpleName(), t1.getUUID())); //$NON-NLS-1$
+
+            if (t2.getDateTime() == null)
+                throw new NullPointerException(
+                                String.format("%s %s is missing a date", t2.getClass().getSimpleName(), t2.getUUID())); //$NON-NLS-1$
+
             int compareTo = t1.getDateTime().compareTo(t2.getDateTime());
             if (compareTo != 0)
                 return compareTo;

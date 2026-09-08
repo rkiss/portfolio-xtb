@@ -25,7 +25,6 @@ import org.eclipse.jface.viewers.StructuredSelection;
 import org.eclipse.jface.viewers.TableViewer;
 import org.eclipse.jface.window.ToolTip;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
@@ -46,6 +45,7 @@ import name.abuchen.portfolio.ui.util.ConfirmAction;
 import name.abuchen.portfolio.ui.util.DropDown;
 import name.abuchen.portfolio.ui.util.LogoManager;
 import name.abuchen.portfolio.ui.util.SimpleAction;
+import name.abuchen.portfolio.ui.util.TableViewerCSVExporter;
 import name.abuchen.portfolio.ui.util.viewers.Column;
 import name.abuchen.portfolio.ui.util.viewers.ColumnEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.ColumnEditingSupport.ModificationListener;
@@ -54,6 +54,7 @@ import name.abuchen.portfolio.ui.util.viewers.CopyPasteSupport;
 import name.abuchen.portfolio.ui.util.viewers.ListEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.ShowHideColumnHelper;
 import name.abuchen.portfolio.ui.views.columns.AttributeColumn;
+import name.abuchen.portfolio.ui.views.columns.LastTransactionDateColumn;
 import name.abuchen.portfolio.ui.views.columns.NameColumn;
 import name.abuchen.portfolio.ui.views.columns.NameColumn.NameColumnLabelProvider;
 import name.abuchen.portfolio.ui.views.columns.NoteColumn;
@@ -127,6 +128,7 @@ public class PortfolioListView extends AbstractFinanceView implements Modificati
     {
         addNewButton(toolBar);
         addFilterButton(toolBar);
+        addExportButton(toolBar);
         addConfigButton(toolBar);
     }
 
@@ -180,6 +182,12 @@ public class PortfolioListView extends AbstractFinanceView implements Modificati
         toolBar.add(filter);
     }
 
+    private void addExportButton(ToolBarManager toolBar)
+    {
+        toolBar.add(new SimpleAction(Messages.MenuExportData, Images.EXPORT,
+                        a -> new TableViewerCSVExporter(portfolios).export(getTitle() + ".csv"))); //$NON-NLS-1$
+    }
+
     private void addConfigButton(final ToolBarManager toolBar)
     {
         toolBar.add(new DropDown(Messages.MenuShowHideColumns, Images.CONFIG, SWT.NONE,
@@ -207,15 +215,7 @@ public class PortfolioListView extends AbstractFinanceView implements Modificati
                         getPreferenceStore(), portfolios, layout);
 
         Column column = new NameColumn("0", Messages.ColumnPortfolio, SWT.None, 100, getClient()); //$NON-NLS-1$
-        column.setLabelProvider(new NameColumnLabelProvider(getClient()) // NOSONAR
-        {
-            @Override
-            public Color getForeground(Object e)
-            {
-                boolean isRetired = ((Portfolio) e).isRetired();
-                return isRetired ? Display.getDefault().getSystemColor(SWT.COLOR_DARK_GRAY) : null;
-            }
-        });
+        column.setLabelProvider(new NameColumnLabelProvider(getClient()));
         column.getEditingSupport().addListener(this);
         portfolioColumns.addColumn(column);
 
@@ -278,6 +278,8 @@ public class PortfolioListView extends AbstractFinanceView implements Modificati
         ColumnViewerSorter.create(o -> ((Portfolio) o).getReferenceAccount()
                         .getCurrentAmount(LocalDateTime.now().with(LocalTime.MAX))).attachTo(column);
         portfolioColumns.addColumn(column);
+
+        portfolioColumns.addColumn(new LastTransactionDateColumn());
 
         column = new NoteColumn();
         column.getEditingSupport().addListener(this);

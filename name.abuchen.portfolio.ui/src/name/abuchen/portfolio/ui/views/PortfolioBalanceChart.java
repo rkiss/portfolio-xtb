@@ -32,7 +32,6 @@ import com.google.common.base.Objects;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
-import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.CurrencyConverterImpl;
@@ -46,6 +45,7 @@ import name.abuchen.portfolio.ui.util.ClientFilterMenu;
 import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.DropDown;
 import name.abuchen.portfolio.ui.util.SimpleAction;
+import name.abuchen.portfolio.ui.util.chart.ChartLineWidth;
 import name.abuchen.portfolio.ui.util.chart.TimelineChart;
 import name.abuchen.portfolio.ui.util.chart.TimelineChartCSVExporter;
 import name.abuchen.portfolio.ui.util.chart.TimelineChartToolTip;
@@ -70,10 +70,11 @@ public class PortfolioBalanceChart
     private EnumSet<ChartDetails> chartConfig = EnumSet.of(ChartDetails.ABSOLUTE_INVESTED_CAPITAL,
                     ChartDetails.ABSOLUTE_DELTA);
 
+    private Color colorTotals = Colors.CASH;
     private Color colorAbsoluteInvestedCapital = Colors.getColor(235, 201, 52); // #EBC934
     private Color colorAbsoluteDelta = Colors.getColor(90, 114, 226); // #5A72E2
-    private static final Color colorTaxesAccumulated = Display.getDefault().getSystemColor(SWT.COLOR_RED);
-    private static final Color colorFeesAccumulated = Display.getDefault().getSystemColor(SWT.COLOR_GRAY);
+    private Color colorTaxesAccumulated = Display.getDefault().getSystemColor(SWT.COLOR_RED);
+    private Color colorFeesAccumulated = Display.getDefault().getSystemColor(SWT.COLOR_GRAY);
     private Color colorDeltaAreaPositive = Colors.getColor(90, 114, 226); // #5A72E2
     private Color colorDeltaAreaNegative = Colors.getColor(226, 91, 90); // #E25B5A
 
@@ -222,11 +223,25 @@ public class PortfolioBalanceChart
         if (tx.isEmpty())
             return null;
 
-        Collections.sort(tx, Transaction.BY_DATE);
+        // do not sort the list of transactions: it is owned by the model and
+        // sorting it while another thread iterates over it (for example a
+        // second chart update that is still running) fails with a
+        // ConcurrentModificationException
+
+        LocalDate start = null;
+        LocalDate end = null;
+
+        for (PortfolioTransaction t : tx)
+        {
+            var date = t.getDateTime().toLocalDate();
+
+            if (start == null || date.isBefore(start))
+                start = date;
+            if (end == null || date.isAfter(end))
+                end = date;
+        }
 
         LocalDate now = LocalDate.now();
-        LocalDate start = tx.get(0).getDateTime().toLocalDate();
-        LocalDate end = tx.get(tx.size() - 1).getDateTime().toLocalDate();
 
         if (now.isAfter(end))
             end = now;
@@ -280,7 +295,7 @@ public class PortfolioBalanceChart
             // reverse the order
 
             var lineSeries = chart.addDateSeries(portfolioUUID, index.getDates(),
-                            toDouble(index.getTotals(), Values.Amount.divider()), Colors.CASH, portfolioName);
+                            toDouble(index.getTotals(), Values.Amount.divider()), colorTotals, portfolioName);
             lineSeries.setAntialias(swtAntialias);
 
             if (chartConfig.contains(ChartDetails.ABSOLUTE_INVESTED_CAPITAL))
@@ -315,6 +330,9 @@ public class PortfolioBalanceChart
         manager.add(addMenuAction(ChartDetails.ABSOLUTE_DELTA));
         manager.add(addMenuAction(ChartDetails.TAXES_ACCUMULATED));
         manager.add(addMenuAction(ChartDetails.FEES_ACCUMULATED));
+
+        manager.add(new Separator());
+        ChartLineWidth.addMenu(manager);
     }
 
     private Action addMenuAction(ChartDetails detail)
@@ -461,9 +479,24 @@ public class PortfolioBalanceChart
         this.colorAbsoluteDelta = color;
     }
 
+    public void setTotalsColor(Color color)
+    {
+        this.colorTotals = color;
+    }
+
     public void setAbsoluteInvestedCapitalColor(Color color)
     {
         this.colorAbsoluteInvestedCapital = color;
+    }
+
+    public void setTaxesAccumulatedColor(Color color)
+    {
+        this.colorTaxesAccumulated = color;
+    }
+
+    public void setFeesAccumulatedColor(Color color)
+    {
+        this.colorFeesAccumulated = color;
     }
 
     public void setDeltaAreaNegative(Color color)

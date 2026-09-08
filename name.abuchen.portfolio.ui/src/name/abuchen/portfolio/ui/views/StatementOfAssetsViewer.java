@@ -2,6 +2,7 @@ package name.abuchen.portfolio.ui.views;
 
 import static name.abuchen.portfolio.util.CollectorsUtil.toMutableList;
 
+import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -36,14 +37,18 @@ import org.eclipse.jface.viewers.ColumnViewerToolTipSupport;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.viewers.StructuredSelection;
 import org.eclipse.jface.viewers.TableViewer;
+import org.eclipse.jface.viewers.Viewer;
+import org.eclipse.jface.viewers.ViewerFilter;
 import org.eclipse.jface.window.ToolTip;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.dnd.DND;
 import org.eclipse.swt.dnd.Transfer;
 import org.eclipse.swt.events.KeyListener;
+import org.eclipse.swt.events.MouseEvent;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Menu;
@@ -55,10 +60,12 @@ import name.abuchen.portfolio.model.Annotated;
 import name.abuchen.portfolio.model.Attributable;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.CostMethod;
 import name.abuchen.portfolio.model.InvestmentVehicle;
 import name.abuchen.portfolio.model.Named;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.TaxesAndFees;
 import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.model.TransactionOwner;
 import name.abuchen.portfolio.money.CurrencyConverter;
@@ -78,7 +85,6 @@ import name.abuchen.portfolio.snapshot.filter.ClientFilter;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyAccount;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyPortfolio;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceRecord;
-import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceRecord.LazyValue;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceSnapshot;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.UIConstants;
@@ -90,6 +96,7 @@ import name.abuchen.portfolio.ui.selection.SecuritySelection;
 import name.abuchen.portfolio.ui.selection.SelectionService;
 import name.abuchen.portfolio.ui.util.AttributeComparator;
 import name.abuchen.portfolio.ui.util.CacheKey;
+import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.LabelOnly;
 import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.ValueColorScheme;
@@ -119,6 +126,8 @@ import name.abuchen.portfolio.ui.views.columns.SymbolColumn;
 import name.abuchen.portfolio.ui.views.columns.TaxonomyColumn;
 import name.abuchen.portfolio.ui.views.columns.WknColumn;
 import name.abuchen.portfolio.util.Interval;
+import name.abuchen.portfolio.util.LazyValue;
+import name.abuchen.portfolio.util.TextUtil;
 
 public class StatementOfAssetsViewer
 {
@@ -244,6 +253,10 @@ public class StatementOfAssetsViewer
                     Element child = new Element(groupByTaxonomy, p, sortOrder);
                     answer.add(child);
                     category.addChild(child);
+
+                    // hidden categories cannot fold their positions
+                    if (!hideCategory)
+                        child.setParent(category);
                 }
                 sortOrder++;
             }
@@ -313,15 +326,30 @@ public class StatementOfAssetsViewer
     private AbstractFinanceView owner;
     private ShowHideColumnHelper support;
 
+    private Column nameColumn;
+
     private final Client client;
     private Taxonomy taxonomy;
     private Model model;
+
+    /** Identifies this viewer instance for folding state. */
+    private String viewId;
+
+    /** Classification ids of folded categories. */
+    private final Set<String> collapsedCategories = new HashSet<>();
 
     @Inject
     public StatementOfAssetsViewer(AbstractFinanceView owner, Client client)
     {
         this.owner = owner;
         this.client = client;
+        this.viewId = owner.getClass().getSimpleName();
+    }
+
+    /** Distinguishes multiple viewers in one owning view. */
+    public void setInstanceId(String instanceId)
+    {
+        this.viewId = owner.getClass().getSimpleName() + "@" + instanceId; //$NON-NLS-1$
     }
 
     @Inject
@@ -375,7 +403,10 @@ public class StatementOfAssetsViewer
 
         assets = new TableViewer(container, SWT.FULL_SELECTION | SWT.MULTI);
         ColumnViewerToolTipSupport.enableFor(assets, ToolTip.NO_RECREATE);
-        ColumnEditingSupport.prepare(owner.getEditorActivationState(), assets);
+        // do not edit the name when clicking the collapse indicator
+        ColumnEditingSupport.prepare(owner.getEditorActivationState(), assets,
+                        event -> event.sourceEvent instanceof MouseEvent mouseEvent
+                                        && getCollapseIndicatorAt(mouseEvent.x, mouseEvent.y) != null);
         CopyPasteSupport.enableFor(assets);
 
         ImportFromFileDropAdapter.attach(this.assets.getControl(), owner.getPart());
@@ -387,6 +418,46 @@ public class StatementOfAssetsViewer
                 selectionService.setSelection(new SecuritySelection(client, securities));
             else
                 selectionService.setSelection(null);
+        });
+
+        // toggle folding from the collapse indicator
+        assets.getTable().addListener(SWT.MouseDown, event -> {
+            if (event.button != 1)
+                return;
+
+            var element = getCollapseIndicatorAt(event.x, event.y);
+            if (element != null)
+                toggleCollapsed(element);
+        });
+
+        // tree-like arrow key folding
+        assets.getTable().addListener(SWT.KeyDown, event -> {
+            if (event.stateMask != 0)
+                return;
+
+            var isForward = event.keyCode == SWT.ARROW_RIGHT;
+            if (!isForward && event.keyCode != SWT.ARROW_LEFT)
+                return;
+
+            if (!(assets.getStructuredSelection().getFirstElement() instanceof Element element))
+                return;
+
+            if (element.isCategory())
+            {
+                if (isForward && isCollapsed(element))
+                    setCollapsed(element, false);
+                else if (!isCollapsed(element))
+                    setCollapsed(element, true);
+                else
+                    return; // category has no parent row
+
+                event.doit = false;
+            }
+            else if (!isForward && element.getParent() != null)
+            {
+                assets.setSelection(new StructuredSelection(element.getParent()), true);
+                event.doit = false;
+            }
         });
 
         support = new ShowHideColumnHelper(StatementOfAssetsViewer.class.getName(), client, preference, assets, layout);
@@ -406,6 +477,7 @@ public class StatementOfAssetsViewer
         support.addColumn(column);
 
         column = new NameColumn(client, "1"); //$NON-NLS-1$
+        this.nameColumn = column;
         column.setLabelProvider(new NameColumnLabelProvider(client) // NOSONAR
         {
             @Override
@@ -428,8 +500,9 @@ public class StatementOfAssetsViewer
             @Override
             public Image getImage(Object e)
             {
-                if (((Element) e).isCategory())
-                    return null;
+                var element = (Element) e;
+                if (element.isCategory())
+                    return isCollapsed(element) ? Colors.theme().arrowRight() : Colors.theme().arrowDown();
                 return super.getImage(e);
             }
         });
@@ -555,8 +628,8 @@ public class StatementOfAssetsViewer
         column.setHeading(Messages.LabelTaxesAndFeesIncluded);
         column.setMenuLabel(Messages.ColumnPurchaseValue_MenuLabel);
         column.setDescription(Messages.ColumnPurchaseValue_Description);
-        labelProvider = new ReportingPeriodLabelProvider(
-                        new ElementValueProvider(LazySecurityPerformanceRecord::getFifoCost, withSum()), false);
+        labelProvider = new ReportingPeriodLabelProvider(new ElementValueProvider(
+                        record -> record.getCost(CostMethod.FIFO, TaxesAndFees.INCLUDED), withSum()), false);
         column.setLabelProvider(labelProvider);
         column.setSorter(ColumnViewerSorter.create(new ElementComparator(labelProvider)));
         column.setVisible(false);
@@ -567,18 +640,37 @@ public class StatementOfAssetsViewer
         column.setGroupLabel(Messages.ColumnPurchaseValue);
         column.setMenuLabel(Messages.ColumnPurchaseValueMovingAverage_MenuLabel);
         column.setDescription(Messages.ColumnPurchaseValueMovingAverage_Description);
-        labelProvider = new ReportingPeriodLabelProvider(
-                        new ElementValueProvider(LazySecurityPerformanceRecord::getMovingAverageCost, withSum()),
-                        false);
+        labelProvider = new ReportingPeriodLabelProvider(new ElementValueProvider(
+                        record -> record.getCost(CostMethod.MOVING_AVERAGE, TaxesAndFees.INCLUDED), withSum()), false);
         column.setLabelProvider(labelProvider);
         column.setSorter(ColumnViewerSorter.create(new ElementComparator(labelProvider)));
         column.setVisible(false);
         support.addColumn(column);
 
         column = new Column("9", Messages.ColumnProfitLoss, SWT.RIGHT, 80); //$NON-NLS-1$
-        labelProvider = new ReportingPeriodLabelProvider(
-                        new ElementValueProvider(LazySecurityPerformanceRecord::getCapitalGainsOnHoldings, withSum()),
-                        true);
+        column.setGroupLabel(Messages.ColumnProfitLoss);
+        column.setMenuLabel(MessageFormat.format(Messages.LabelWithQualifier, Messages.ColumnProfitLoss,
+                        CostMethod.FIFO.getLabel()));
+        column.setDescription(Messages.ColumnProfitLossFIFO_Description + TextUtil.PARAGRAPH_BREAK
+                        + Messages.ColumnProfitLossGeneric_Description);
+        labelProvider = new ReportingPeriodLabelProvider(new ElementValueProvider(
+                        record -> record.getCapitalGainsOnHoldings(CostMethod.FIFO), withSum()), true);
+        column.setLabelProvider(labelProvider);
+        column.setSorter(ColumnViewerSorter.create(new ElementComparator(labelProvider)));
+        column.setVisible(false);
+        support.addColumn(column);
+
+        column = new Column("pl_moving_average", //$NON-NLS-1$
+                        MessageFormat.format(Messages.LabelWithQualifier, Messages.ColumnProfitLoss,
+                                        CostMethod.MOVING_AVERAGE.getAbbreviation()),
+                        SWT.RIGHT, 80);
+        column.setGroupLabel(Messages.ColumnProfitLoss);
+        column.setMenuLabel(MessageFormat.format(Messages.LabelWithQualifier, Messages.ColumnProfitLoss,
+                        CostMethod.MOVING_AVERAGE.getLabel()));
+        column.setDescription(Messages.ColumnProfitLossMovingAverage_Description + TextUtil.PARAGRAPH_BREAK
+                        + Messages.ColumnProfitLossGeneric_Description);
+        labelProvider = new ReportingPeriodLabelProvider(new ElementValueProvider(
+                        record -> record.getCapitalGainsOnHoldings(CostMethod.MOVING_AVERAGE), withSum()), true);
         column.setLabelProvider(labelProvider);
         column.setSorter(ColumnViewerSorter.create(new ElementComparator(labelProvider)));
         column.setVisible(false);
@@ -619,6 +711,16 @@ public class StatementOfAssetsViewer
 
         assets.setContentProvider(ArrayContentProvider.getInstance());
 
+        // hide positions in folded categories
+        assets.addFilter(new ViewerFilter()
+        {
+            @Override
+            public boolean select(Viewer viewer, Object parentElement, Object element)
+            {
+                return !isFoldedAway((Element) element);
+            }
+        });
+
         assets.addDragSupport(DND.DROP_MOVE, //
                         new Transfer[] { SecurityTransfer.getTransfer() }, //
                         new SecurityDragListener(assets));
@@ -634,6 +736,81 @@ public class StatementOfAssetsViewer
         return container;
     }
 
+    /** Returns the category indicator at the given table position. */
+    private Element getCollapseIndicatorAt(int x, int y)
+    {
+        var item = assets.getTable().getItem(new Point(x, y));
+        if (item == null || !(item.getData() instanceof Element element) || !element.isCategory())
+            return null;
+
+        int columnIndex = getIndexOfNameColumn();
+        if (columnIndex < 0 || !item.getImageBounds(columnIndex).contains(x, y))
+            return null;
+
+        return element;
+    }
+
+    private int getIndexOfNameColumn()
+    {
+        var table = assets.getTable();
+        for (int index = 0; index < table.getColumnCount(); index++)
+        {
+            if (table.getColumn(index).getData(Column.class.getName()) == nameColumn)
+                return index;
+        }
+        return -1;
+    }
+
+    private boolean isCollapsed(Element element)
+    {
+        return element.isCategory()
+                        && collapsedCategories.contains(element.getCategory().getClassification().getId());
+    }
+
+    private boolean isFoldedAway(Element element)
+    {
+        var parent = element.getParent();
+        return parent != null && isCollapsed(parent);
+    }
+
+    private void toggleCollapsed(Element category)
+    {
+        setCollapsed(category, !isCollapsed(category));
+    }
+
+    private void setCollapsed(Element category, boolean collapsed)
+    {
+        var id = category.getCategory().getClassification().getId();
+
+        var hasChanged = collapsed ? collapsedCategories.add(id) : collapsedCategories.remove(id);
+        if (!hasChanged)
+            return;
+
+        // stable preference value
+        preference.setValue(getCollapsedCategoriesKey(),
+                        collapsedCategories.stream().sorted().collect(Collectors.joining(","))); //$NON-NLS-1$
+
+        assets.refresh();
+    }
+
+    private void loadCollapsedCategories()
+    {
+        collapsedCategories.clear();
+
+        for (String id : preference.getString(getCollapsedCategoriesKey()).split(",")) //$NON-NLS-1$
+        {
+            if (!id.isEmpty())
+                collapsedCategories.add(id);
+        }
+    }
+
+    /** Returns the per-viewer, per-taxonomy folding preference key. */
+    private String getCollapsedCategoriesKey()
+    {
+        return Model.class.getSimpleName() + "@collapsed@" + viewId + "@" //$NON-NLS-1$ //$NON-NLS-2$
+                        + (taxonomy != null ? taxonomy.getId() : PREFERENCE_NONE);
+    }
+
     private void addPurchaseCostColumns()
     {
         ReportingPeriodLabelProvider labelProvider;
@@ -644,8 +821,9 @@ public class StatementOfAssetsViewer
         column.setGroupLabel(Messages.LabelPurchasePrice);
         column.setMenuLabel(Messages.ColumnPurchasePrice_MenuLabel);
         column.setDescription(Messages.ColumnPurchasePrice_Description);
-        labelProvider = new ReportingPeriodLabelProvider(
-                        new ElementValueProvider(LazySecurityPerformanceRecord::getFifoCostPerSharesHeld, null), false);
+        labelProvider = new ReportingPeriodLabelProvider(new ElementValueProvider(
+                        record -> record.getCostPerSharesHeld(CostMethod.FIFO, TaxesAndFees.NOT_INCLUDED), null),
+                        false);
         column.setLabelProvider(labelProvider);
         column.setSorter(ColumnViewerSorter.create(new ElementComparator(labelProvider)));
         column.setVisible(false);
@@ -657,7 +835,8 @@ public class StatementOfAssetsViewer
         column.setMenuLabel(Messages.ColumnPurchasePriceMovingAverage_MenuLabel);
         column.setDescription(Messages.ColumnPurchasePriceMovingAverage_Description);
         labelProvider = new ReportingPeriodLabelProvider(new ElementValueProvider(
-                        LazySecurityPerformanceRecord::getMovingAverageCostPerSharesHeld, null), false);
+                        record -> record.getCostPerSharesHeld(CostMethod.MOVING_AVERAGE, TaxesAndFees.NOT_INCLUDED),
+                        null), false);
         column.setLabelProvider(labelProvider);
         column.setSorter(ColumnViewerSorter.create(new ElementComparator(labelProvider)));
         column.setVisible(false);
@@ -669,9 +848,8 @@ public class StatementOfAssetsViewer
         column.setGroupLabel(Messages.LabelPurchasePrice);
         column.setMenuLabel(Messages.ColumnPurchasePrice_MenuLabel);
         column.setDescription(Messages.ColumnGrossPurchasePriceFIFO_Description);
-        labelProvider = new ReportingPeriodLabelProvider(
-                        new ElementValueProvider(LazySecurityPerformanceRecord::getGrossFifoCostPerSharesHeld, null),
-                        false);
+        labelProvider = new ReportingPeriodLabelProvider(new ElementValueProvider(
+                        record -> record.getCostPerSharesHeld(CostMethod.FIFO, TaxesAndFees.INCLUDED), null), false);
         column.setLabelProvider(labelProvider);
         column.setSorter(ColumnViewerSorter.create(new ElementComparator(labelProvider)));
         column.setVisible(false);
@@ -683,7 +861,8 @@ public class StatementOfAssetsViewer
         column.setMenuLabel(Messages.ColumnPurchasePriceMovingAverage_MenuLabel);
         column.setDescription(Messages.ColumnGrossPurchasePriceMovingAverage_Description);
         labelProvider = new ReportingPeriodLabelProvider(new ElementValueProvider(
-                        LazySecurityPerformanceRecord::getGrossMovingAverageCostPerSharesHeld, null), false);
+                        record -> record.getCostPerSharesHeld(CostMethod.MOVING_AVERAGE, TaxesAndFees.INCLUDED), null),
+                        false);
         column.setLabelProvider(labelProvider);
         column.setSorter(ColumnViewerSorter.create(new ElementComparator(labelProvider)));
         column.setVisible(false);
@@ -729,7 +908,7 @@ public class StatementOfAssetsViewer
         support.addColumn(column);
 
         column = new Column("capitalgains", Messages.ColumnCapitalGains, SWT.RIGHT, 80); //$NON-NLS-1$
-        labelProvider = new ReportingPeriodLabelProvider(LazySecurityPerformanceRecord::getCapitalGainsOnHoldings,
+        labelProvider = new ReportingPeriodLabelProvider(record -> record.getCapitalGainsOnHoldings(CostMethod.FIFO),
                         withSum(), true);
         column.setOptions(new ReportingPeriodColumnOptions(Messages.ColumnCapitalGains_Option, options));
         column.setGroupLabel(Messages.GroupLabelPerformance);
@@ -741,7 +920,7 @@ public class StatementOfAssetsViewer
 
         column = new Column("capitalgains%", Messages.ColumnCapitalGainsPercent, SWT.RIGHT, 80); //$NON-NLS-1$
         labelProvider = new ReportingPeriodLabelProvider(
-                        LazySecurityPerformanceRecord::getCapitalGainsOnHoldingsPercent);
+                        record -> record.getCapitalGainsOnHoldingsPercent(CostMethod.FIFO));
         column.setOptions(new ReportingPeriodColumnOptions(Messages.ColumnCapitalGainsPercent_Option, options));
         column.setGroupLabel(Messages.GroupLabelPerformance);
         column.setDescription(Messages.ColumnCapitalGainsPercent_Description);
@@ -752,7 +931,7 @@ public class StatementOfAssetsViewer
 
         column = new Column("capitalgainsmvavg", Messages.ColumnCapitalGainsMovingAverage, SWT.RIGHT, 80); //$NON-NLS-1$
         labelProvider = new ReportingPeriodLabelProvider(
-                        LazySecurityPerformanceRecord::getCapitalGainsOnHoldingsMovingAverage, withSum(), true);
+                        record -> record.getCapitalGainsOnHoldings(CostMethod.MOVING_AVERAGE), withSum(), true);
         column.setOptions(new ReportingPeriodColumnOptions(Messages.ColumnCapitalGainsMovingAverage_Option, options));
         column.setGroupLabel(Messages.GroupLabelPerformance);
         column.setDescription(Messages.ColumnCapitalGainsMovingAverage_Description);
@@ -763,7 +942,7 @@ public class StatementOfAssetsViewer
 
         column = new Column("capitalgainsmvavg%", Messages.ColumnCapitalGainsMovingAveragePercent, SWT.RIGHT, 80); //$NON-NLS-1$
         labelProvider = new ReportingPeriodLabelProvider(
-                        LazySecurityPerformanceRecord::getCapitalGainsOnHoldingsMovingAveragePercent);
+                        record -> record.getCapitalGainsOnHoldingsPercent(CostMethod.MOVING_AVERAGE));
         column.setOptions(new ReportingPeriodColumnOptions(Messages.ColumnCapitalGainsMovingAveragePercent_Option,
                         options));
         column.setGroupLabel(Messages.GroupLabelPerformance);
@@ -811,8 +990,8 @@ public class StatementOfAssetsViewer
         support.addColumn(column);
 
         column = new Column("d%", Messages.ColumnDividendTotalRateOfReturn, SWT.RIGHT, 80); //$NON-NLS-1$
-        labelProvider = new ReportingPeriodLabelProvider(LazySecurityPerformanceRecord::getTotalRateOfReturnDiv, null,
-                        false);
+        labelProvider = new ReportingPeriodLabelProvider(record -> record.getTotalRateOfReturnDiv(CostMethod.FIFO),
+                        null, false);
         column.setOptions(new ReportingPeriodColumnOptions(Messages.ColumnDividendTotalRateOfReturn + " {0}", options)); //$NON-NLS-1$
         column.setGroupLabel(Messages.GroupLabelDividends);
         column.setDescription(Messages.ColumnDividendTotalRateOfReturn_Description);
@@ -823,7 +1002,7 @@ public class StatementOfAssetsViewer
 
         column = new Column("d%mvavg", Messages.ColumnDividendMovingAverageTotalRateOfReturn, SWT.RIGHT, 80); //$NON-NLS-1$
         labelProvider = new ReportingPeriodLabelProvider(
-                        LazySecurityPerformanceRecord::getTotalRateOfReturnDivMovingAverage, null, false);
+                        record -> record.getTotalRateOfReturnDiv(CostMethod.MOVING_AVERAGE), null, false);
         column.setOptions(new ReportingPeriodColumnOptions(
                         Messages.ColumnDividendMovingAverageTotalRateOfReturn + " {0}", options)); //$NON-NLS-1$
         column.setGroupLabel(Messages.GroupLabelDividends);
@@ -1009,7 +1188,8 @@ public class StatementOfAssetsViewer
         column.setDescription(Messages.ColumnPurchaseValueBaseCurrency);
         column.setGroupLabel(Messages.ColumnForeignCurrencies);
         labelProvider = new ReportingPeriodLabelProvider(
-                        new ElementValueProvider(LazySecurityPerformanceRecord::getFifoCost, null),
+                        new ElementValueProvider(record -> record.getCost(CostMethod.FIFO, TaxesAndFees.INCLUDED),
+                                        null),
                         e -> e.isSecurity() ? e.getSecurity().getCurrencyCode()
                                         : model.getCurrencyConverter().getTermCurrency(),
                         false);
@@ -1022,8 +1202,8 @@ public class StatementOfAssetsViewer
                         Messages.ColumnPurchasePrice + Messages.BaseCurrencyCue, SWT.RIGHT, 80);
         column.setDescription(Messages.ColumnPurchasePriceBaseCurrency);
         column.setGroupLabel(Messages.ColumnForeignCurrencies);
-        labelProvider = new ReportingPeriodLabelProvider(
-                        new ElementValueProvider(LazySecurityPerformanceRecord::getFifoCostPerSharesHeld, null),
+        labelProvider = new ReportingPeriodLabelProvider(new ElementValueProvider(
+                        record -> record.getCostPerSharesHeld(CostMethod.FIFO, TaxesAndFees.NOT_INCLUDED), null),
                         e -> e.isSecurity() ? e.getSecurity().getCurrencyCode()
                                         : model.getCurrencyConverter().getTermCurrency(),
                         false);
@@ -1037,10 +1217,10 @@ public class StatementOfAssetsViewer
         column.setDescription(Messages.ColumnProfitLossBaseCurrency);
         column.setGroupLabel(Messages.ColumnForeignCurrencies);
         labelProvider = new ReportingPeriodLabelProvider(
-                        new ElementValueProvider(LazySecurityPerformanceRecord::getCapitalGainsOnHoldings, null),
+                        new ElementValueProvider(record -> record.getCapitalGainsOnHoldings(CostMethod.FIFO), null),
                         e -> e.isSecurity() ? e.getSecurity().getCurrencyCode()
                                         : model.getCurrencyConverter().getTermCurrency(),
-                        false);
+                        true);
         column.setLabelProvider(labelProvider);
         column.setSorter(ColumnViewerSorter.create(new ElementComparator(labelProvider)));
         column.setVisible(false);
@@ -1162,6 +1342,9 @@ public class StatementOfAssetsViewer
         {
             this.model = new Model(preference, client, filter, converter, date, taxonomy);
 
+            // the taxonomy might have changed since the last call
+            loadCollapsedCategories();
+
             support.invalidateCache();
             assets.setInput(model.getElements());
             assets.refresh();
@@ -1174,8 +1357,13 @@ public class StatementOfAssetsViewer
 
     public void selectSubject(Object subject)
     {
-        model.getElements().stream().filter(e -> Objects.equals(e.getSubject(), subject)).findAny()
-                        .ifPresent(e -> assets.setSelection(new StructuredSelection(e)));
+        model.getElements().stream().filter(e -> Objects.equals(e.getSubject(), subject)).findAny().ifPresent(e -> {
+            // expand first so the element has a row
+            if (isFoldedAway(e))
+                setCollapsed(e.getParent(), false);
+
+            assets.setSelection(new StructuredSelection(e));
+        });
     }
 
     public Function<Stream<Object>, Object> withSum()
@@ -1215,6 +1403,9 @@ public class StatementOfAssetsViewer
         private GroupByTaxonomy groupByTaxonomy;
         private AssetCategory category;
         private AssetPosition position;
+
+        /** Visible category row owning this position. */
+        private Element parent;
 
         private List<Element> children = new ArrayList<>();
 
@@ -1268,6 +1459,16 @@ public class StatementOfAssetsViewer
         public Stream<Element> getChildren()
         {
             return children.stream();
+        }
+
+        private void setParent(Element parent)
+        {
+            this.parent = parent;
+        }
+
+        public Element getParent()
+        {
+            return parent;
         }
 
         public int getSortOrder()
@@ -1421,11 +1622,11 @@ public class StatementOfAssetsViewer
 
     /* testing */ static class ElementValueProvider
     {
-        private final Function<LazySecurityPerformanceRecord, LazyValue<?>> valueProvider;
+        private final Function<LazySecurityPerformanceRecord, ?> valueProvider;
         private final Function<Stream<Object>, Object> collector;
         private final Function<PerformanceIndex, ?> valueProviderTotal;
 
-        public ElementValueProvider(Function<LazySecurityPerformanceRecord, LazyValue<?>> valueProvider,
+        public ElementValueProvider(Function<LazySecurityPerformanceRecord, ?> valueProvider,
                         Function<Stream<Object>, Object> collector)
         {
             this.valueProvider = valueProvider;
@@ -1433,7 +1634,7 @@ public class StatementOfAssetsViewer
             this.valueProviderTotal = null;
         }
 
-        public ElementValueProvider(Function<LazySecurityPerformanceRecord, LazyValue<?>> valueProvider,
+        public ElementValueProvider(Function<LazySecurityPerformanceRecord, ?> valueProvider,
                         Function<Stream<Object>, Object> collector, Function<PerformanceIndex, ?> valueProviderTotal)
         {
             this.valueProvider = valueProvider;
@@ -1453,7 +1654,7 @@ public class StatementOfAssetsViewer
                 if (record == null)
                     return null;
 
-                Object value = valueProvider.apply(record).get();
+                Object value = valueProvider.apply(record);
 
                 // if not a monetary value, no splitting is supported
                 if (!(value instanceof Money))
@@ -1526,18 +1727,18 @@ public class StatementOfAssetsViewer
         private ElementValueProvider valueProvider;
         private Function<Element, String> currencyProvider;
 
-        public ReportingPeriodLabelProvider(Function<LazySecurityPerformanceRecord, LazyValue<?>> valueProvider)
+        public ReportingPeriodLabelProvider(Function<LazySecurityPerformanceRecord, ?> valueProvider)
         {
             this(new ElementValueProvider(valueProvider, null), null, true);
         }
 
-        public ReportingPeriodLabelProvider(Function<LazySecurityPerformanceRecord, LazyValue<?>> valueProvider,
+        public ReportingPeriodLabelProvider(Function<LazySecurityPerformanceRecord, ?> valueProvider,
                         Function<Stream<Object>, Object> collector, boolean showUpAndDownArrows)
         {
             this(new ElementValueProvider(valueProvider, collector), null, showUpAndDownArrows);
         }
 
-        public ReportingPeriodLabelProvider(Function<LazySecurityPerformanceRecord, LazyValue<?>> valueProvider,
+        public ReportingPeriodLabelProvider(Function<LazySecurityPerformanceRecord, ?> valueProvider,
                         boolean showUpAndDownArrows, Function<PerformanceIndex, ?> valueProviderTotal)
         {
             this(new ElementValueProvider(valueProvider, null, valueProviderTotal), null, showUpAndDownArrows);
@@ -1558,10 +1759,11 @@ public class StatementOfAssetsViewer
 
         private Object getValue(Object e, ReportingPeriod option)
         {
-            // every value is retrieved from a SecurityPerformanceRecord (the
-            // logic for that is inside the ElementValueProvider class)
+            // every value is retrieved from a LazySecurityPerformanceRecord
+            // (the logic for that is inside the ElementValueProvider class)
 
-            // the SecurityPerformanceRecord are determined based on this logic:
+            // the LazySecurityPerformanceRecord are determined based on this
+            // logic:
             // - if given as an option to column (i.e. the user chooses an
             // interval explicitly), then this interval is used
             // - if no option is present, then the "global interval" is used,

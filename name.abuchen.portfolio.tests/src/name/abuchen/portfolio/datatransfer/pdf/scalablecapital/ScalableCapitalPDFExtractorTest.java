@@ -5,6 +5,7 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.dividend;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasAmount;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasCurrencyCode;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasDate;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasExDate;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasFees;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasForexGrossValue;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasGrossValue;
@@ -21,6 +22,7 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.purchase;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.removal;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.sale;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.security;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.skippedItem;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.taxRefund;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.taxes;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.withFailureMessage;
@@ -289,6 +291,40 @@ public class ScalableCapitalPDFExtractorTest
     }
 
     @Test
+    public void testSecurityBuy03()
+    {
+        var extractor = new ScalableCapitalPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Buy03.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(1L));
+        assertThat(countAccountTransactions(results), is(0L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("FR0000120578"), hasWkn(null), hasTicker(null), //
+                        hasName("Sanofi"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check buy sell transaction
+        assertThat(results, hasItem(purchase( //
+                        hasDate("2026-03-06T13:02:41"), hasShares(4.00), //
+                        hasSource("Buy03.txt"), //
+                        hasNote("Order ID: ZmDcb31E0uXxNxm"), //
+                        hasAmount("EUR", 307.67), hasGrossValue("EUR", 306.44), //
+                        hasTaxes("EUR", 1.23), hasFees("EUR", 0.00))));
+    }
+
+    @Test
     public void testEffectKopen01()
     {
         var extractor = new ScalableCapitalPDFExtractor(new Client());
@@ -553,7 +589,7 @@ public class ScalableCapitalPDFExtractorTest
 
         // check buy sell transaction
         assertThat(results, hasItem(sale( //
-                        hasDate("2026-01-14T00:00"), hasShares(1.327), //
+                        hasDate("2026-01-14T00:00"), hasShares(1327), //
                         hasSource("Verkauf06.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 1.33), hasGrossValue("EUR", 1.33), //
@@ -1343,7 +1379,8 @@ public class ScalableCapitalPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2025-01-15T00:00"), hasShares(0.663129), //
+                        hasDate("2025-01-15T00:00"), hasExDate("2024-12-31T00:00"), //
+                        hasShares(0.663129), //
                         hasSource("Dividende01.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 0.07), hasGrossValue("EUR", 0.08), //
@@ -1378,7 +1415,8 @@ public class ScalableCapitalPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2025-01-15T00:00"), hasShares(0.663129), //
+                        hasDate("2025-01-15T00:00"), hasExDate("2024-12-31T00:00"), //
+                        hasShares(0.663129), //
                         hasSource("Dividende01.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 0.07), hasGrossValue("EUR", 0.08), //
@@ -1412,7 +1450,8 @@ public class ScalableCapitalPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2025-06-17T00:00"), hasShares(0.284285), //
+                        hasDate("2025-06-17T00:00"), hasExDate("2025-05-15T00:00"), //
+                        hasShares(0.284285), //
                         hasSource("Dividende02.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 0.15), hasGrossValue("EUR", 0.20), //
@@ -1447,7 +1486,8 @@ public class ScalableCapitalPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2025-06-17T00:00"), hasShares(0.284285), //
+                        hasDate("2025-06-17T00:00"), hasExDate("2025-05-15T00:00"), //
+                        hasShares(0.284285), //
                         hasSource("Dividende02.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 0.15), hasGrossValue("EUR", 0.20), //
@@ -1481,7 +1521,8 @@ public class ScalableCapitalPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2025-06-23T00:00"), hasShares(3.00), //
+                        hasDate("2025-06-23T00:00"), hasExDate("2025-06-19T00:00"), //
+                        hasShares(3.00), //
                         hasSource("Dividende03.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 7.31), hasGrossValue("EUR", 9.93), //
@@ -1515,7 +1556,8 @@ public class ScalableCapitalPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2025-09-17T00:00"), hasShares(1.907523), //
+                        hasDate("2025-09-17T00:00"), hasExDate("2025-08-28T00:00"), //
+                        hasShares(1.907523), //
                         hasSource("Dividende04.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 0.69), hasGrossValue("EUR", 0.91), //
@@ -1550,7 +1592,8 @@ public class ScalableCapitalPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2025-09-17T00:00"), hasShares(1.907523), //
+                        hasDate("2025-09-17T00:00"), hasExDate("2025-08-28T00:00"), //
+                        hasShares(1.907523), //
                         hasSource("Dividende04.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 0.69), hasGrossValue("EUR", 0.91), //
@@ -1584,9 +1627,9 @@ public class ScalableCapitalPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2025-09-18T00:00"), hasShares(0.489446), //
-                        hasSource("Dividende05.txt"), //
-                        hasNote(null), //
+                        hasDate("2025-09-18T00:00"), hasExDate("2025-08-15T00:00"), //
+                        hasShares(0.489446), //
+                        hasSource("Dividende05.txt"), hasNote(null), //
                         hasAmount("EUR", 0.41), hasGrossValue("EUR", 0.56), //
                         hasForexGrossValue("USD", 0.66), //
                         hasTaxes("EUR", 0.09 + 0.06), hasFees("EUR", 0.00))));
@@ -1619,9 +1662,9 @@ public class ScalableCapitalPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2025-09-18T00:00"), hasShares(0.489446), //
-                        hasSource("Dividende05.txt"), //
-                        hasNote(null), //
+                        hasDate("2025-09-18T00:00"), hasExDate("2025-08-15T00:00"), //
+                        hasShares(0.489446), //
+                        hasSource("Dividende05.txt"), hasNote(null), //
                         hasAmount("EUR", 0.41), hasGrossValue("EUR", 0.56), //
                         hasTaxes("EUR", 0.09 + 0.06), hasFees("EUR", 0.00))));
     }
@@ -1653,7 +1696,8 @@ public class ScalableCapitalPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2025-09-12T00:00"), hasShares(5.940872), //
+                        hasDate("2025-09-12T00:00"), hasExDate("2025-09-10T00:00"), //
+                        hasShares(5.940872), //
                         hasSource("Dividende06.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 0.82), hasGrossValue("EUR", 0.82), //
@@ -1688,7 +1732,8 @@ public class ScalableCapitalPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2025-09-12T00:00"), hasShares(5.940872), //
+                        hasDate("2025-09-12T00:00"), hasExDate("2025-09-10T00:00"), //
+                        hasShares(5.940872), //
                         hasSource("Dividende06.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 0.82), hasGrossValue("EUR", 0.82), //
@@ -1722,7 +1767,8 @@ public class ScalableCapitalPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2025-12-31T00:00"), hasShares(20.43685), //
+                        hasDate("2025-12-31T00:00"), hasExDate("2025-12-04T00:00"), //
+                        hasShares(20.43685), //
                         hasSource("Dividende07.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 0.12), hasGrossValue("EUR", 0.17), //
@@ -1756,7 +1802,8 @@ public class ScalableCapitalPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2026-01-09T00:00"), hasShares(1.588739), //
+                        hasDate("2026-01-09T00:00"), hasExDate("2025-12-05T00:00"), //
+                        hasShares(1.588739), //
                         hasSource("Dividende08.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 1.42), hasGrossValue("EUR", 1.93), //
@@ -1790,9 +1837,9 @@ public class ScalableCapitalPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2025-12-31T00:00"), hasShares(6.00), //
-                        hasSource("Dividende09.txt"), //
-                        hasNote(null), //
+                        hasDate("2025-12-31T00:00"), hasExDate("2025-12-12T00:00"), //
+                        hasShares(6.00), //
+                        hasSource("Dividende09.txt"), hasNote(null), //
                         hasAmount("EUR", 3.30), hasGrossValue("EUR", 4.58), //
                         hasTaxes("EUR", 1.28), hasFees("EUR", 0.00))));
     }
@@ -1824,11 +1871,82 @@ public class ScalableCapitalPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2025-06-11T00:00"), hasShares(2.769834), //
+                        hasDate("2025-06-11T00:00"), hasExDate("2025-06-04T00:00"), //
+                        hasShares(2.769834), //
                         hasSource("Dividende10.txt"), //
                         hasNote(null), //
                         hasAmount("EUR", 2.12), hasGrossValue("EUR", 2.49), //
                         hasTaxes("EUR", 0.37), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testDividende11()
+    {
+        var extractor = new ScalableCapitalPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende11.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("IE00BMYDM919"), hasWkn(null), hasTicker(null), //
+                        hasName("LG Eur.x-UK Qual.Div.E.W.U.ETF"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check dividends transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-03-20T00:00"), hasExDate("2026-03-12T00:00"), //
+                        hasShares(1200), //
+                        hasSource("Dividende11.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 29.85), hasGrossValue("EUR", 36.60), //
+                        hasTaxes("EUR", 6.75), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testDividende12()
+    {
+        var extractor = new ScalableCapitalPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Dividende12.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("DE000ENAG999"), hasWkn(null), hasTicker(null), //
+                        hasName("E.ON SE"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check dividends transaction
+        assertThat(results, hasItem(dividend( //
+                        hasDate("2026-04-28T00:00"), hasExDate("2026-04-24T00:00"), //
+                        hasShares(17), //
+                        hasSource("Dividende12.txt"), //
+                        hasNote(null), //
+                        hasAmount("EUR", 7.14), hasGrossValue("EUR", 9.69), //
+                        hasTaxes("EUR", 2.55), hasFees("EUR", 0.00))));
     }
 
     @Test
@@ -1968,7 +2086,7 @@ public class ScalableCapitalPDFExtractorTest
         new AssertImportActions().check(results, "EUR");
 
         // assert transaction
-        assertThat(results, hasItem(taxRefund(hasDate("2025-06-30"), hasAmount("EUR", 0.77), //
+        assertThat(results, hasItem(taxes(hasDate("2025-06-30"), hasAmount("EUR", 0.77), //
                         hasSource("Kontoauszug02.txt"), hasNote("Solidaritätszuschlag"))));
 
         // assert transaction
@@ -1981,7 +2099,7 @@ public class ScalableCapitalPDFExtractorTest
                                         hasAmount("EUR", 56.27)))));
 
         // assert transaction
-        assertThat(results, hasItem(taxRefund(hasDate("2025-06-30"), hasAmount("EUR", 14.07), //
+        assertThat(results, hasItem(taxes(hasDate("2025-06-30"), hasAmount("EUR", 14.07), //
                         hasSource("Kontoauszug02.txt"), hasNote("Kapitalertragssteuer"))));
 
         // assert transaction
@@ -2015,6 +2133,64 @@ public class ScalableCapitalPDFExtractorTest
         // assert transaction
         assertThat(results, hasItem(deposit(hasDate("2025-08-27"), hasAmount("EUR", 1000.00), //
                         hasSource("Kontoauszug03.txt"), hasNote("Lastschrift"))));
+    }
+
+    @Test
+    public void testKontoauszug04()
+    {
+        var extractor = new ScalableCapitalPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Kontoauszug04.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(0L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(6L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(1L));
+        assertThat(countSkippedItems(results), is(2L));
+        assertThat(results.size(), is(8));
+        new AssertImportActions().check(results, "EUR");
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2026-01-06"), hasAmount("EUR", 1000.00), //
+                        hasSource("Kontoauszug04.txt"), hasNote("Lastschrift"))));
+
+        // assert transaction
+        assertThat(results, hasItem(deposit(hasDate("2026-01-23"), hasAmount("EUR", 5000.00), //
+                        hasSource("Kontoauszug04.txt"), hasNote("Überweisung"))));
+
+        // assert transaction
+        assertThat(results, hasItem(withFailureMessage( //
+                        Messages.MsgErrorTransactionAlternativeDocumentRequired, //
+                        interest( //
+                                        hasDate("2025-12-31"), //
+                                        hasSource("Kontoauszug04.txt"), //
+                                        hasNote(null), //
+                                        hasAmount("EUR", 50.36)))));
+
+        // assert transaction
+        assertThat(results, hasItem(taxes(hasDate("2025-12-31"), hasAmount("EUR", 1.10), //
+                        hasSource("Kontoauszug04.txt"), hasNote("Kirchensteuer"))));
+
+        // assert transaction
+        assertThat(results, hasItem(taxes(hasDate("2025-12-31"), hasAmount("EUR", 12.31), //
+                        hasSource("Kontoauszug04.txt"), hasNote("Kapitalertragssteuer"))));
+
+        // assert transaction
+        assertThat(results, hasItem(taxes(hasDate("2025-12-31"), hasAmount("EUR", 0.67), //
+                        hasSource("Kontoauszug04.txt"), hasNote("Solidaritätszuschlag"))));
+
+        // assert transaction (this is present twice)
+        assertThat(results, hasItem(skippedItem( //
+                        Messages.MsgErrorTransactionTypeNotSupportedOrRequired, //
+                        interest( //
+                                        hasDate("2026-01-02"), //
+                                        hasSource("Kontoauszug04.txt"), //
+                                        hasNote(null), //
+                                        hasAmount("EUR", 0.00)))));
     }
 
     @Test
@@ -2213,10 +2389,10 @@ public class ScalableCapitalPDFExtractorTest
         assertThat(errors, empty());
         assertThat(countSecurities(results), is(1L));
         assertThat(countBuySell(results), is(0L));
-        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransactions(results), is(0L));
         assertThat(countAccountTransfers(results), is(0L));
-        assertThat(countItemsWithFailureMessage(results), is(1L));
-        assertThat(countSkippedItems(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(1L));
         assertThat(results.size(), is(2));
         new AssertImportActions().check(results, "EUR");
 
@@ -2227,7 +2403,7 @@ public class ScalableCapitalPDFExtractorTest
                         hasCurrencyCode("EUR"))));
 
         // check taxes transaction
-        assertThat(results, hasItem(withFailureMessage( //
+        assertThat(results, hasItem(skippedItem( //
                         Messages.MsgErrorTransactionTypeNotSupportedOrRequired, //
                         taxes( //
                                         hasDate("2026-01-02"), hasShares(430), //

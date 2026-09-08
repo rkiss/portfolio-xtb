@@ -83,11 +83,7 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
 
         pdfTransaction //
 
-                        .subject(() -> {
-                            BuySellEntry portfolioTransaction = new BuySellEntry();
-                            portfolioTransaction.setType(PortfolioTransaction.Type.BUY);
-                            return portfolioTransaction;
-                        })
+                        .subject(() -> new BuySellEntry(PortfolioTransaction.Type.BUY))
 
                         // Is type --> "Verkauf" change from BUY to SELL
                         .section("type").optional() //
@@ -187,11 +183,7 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
 
         pdfTransaction //
 
-                        .subject(() -> {
-                            AccountTransaction accountTransaction = new AccountTransaction();
-                            accountTransaction.setType(AccountTransaction.Type.DIVIDENDS);
-                            return accountTransaction;
-                        })
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.DIVIDENDS))
 
                         .oneOf( //
                                         // @formatter:off
@@ -256,6 +248,14 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                         .assign((t, v) -> t.setDateTime(asDate(v.get("date"))))
 
                         // @formatter:off
+                        // Ex-Tag 26.02.2021 Art der Dividende Quartalsdividende
+                        // Ex-Tag 31.05.2021
+                        // @formatter:on
+                        .section("exDate").optional() //
+                        .match("^Ex\\-Tag (?<exDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*$") //
+                        .assign((t, v) -> t.setExDate(asDate(v.get("exDate"))))
+
+                        // @formatter:off
                         // Ausmachender Betrag 13,28+ EUR
                         // @formatter:on
                         .section("amount", "currency") //
@@ -308,11 +308,7 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
 
         pdfTransaction //
 
-                        .subject(() -> {
-                            AccountTransaction accountTransaction = new AccountTransaction();
-                            accountTransaction.setType(AccountTransaction.Type.TAXES);
-                            return accountTransaction;
-                        })
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.TAXES))
 
                         // @formatter:off
                         // Nominale Wertpapierbezeichnung ISIN (WKN)
@@ -359,9 +355,9 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                         .match("^.*(?<note>Abrechnungsnr\\. [\\d]+).*$") //
                         .assign((t, v) -> t.setNote(trim(v.get("note"))))
 
-                        .wrap((t, ctx) -> {
+                        .wrap(t -> {
                             if (t.getCurrencyCode() != null && t.getAmount() == 0)
-                                ctx.markAsFailure(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
+                                return new SkippedItem(new TransactionItem(t), Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
 
                             return new TransactionItem(t);
                         });
@@ -372,7 +368,7 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
         final DocumentType type = new DocumentType("Abrechnung Nr\\. [\\d]+", (context, lines) -> {
             Pattern pAccountingNumber = Pattern.compile("^(?<accountingNumber>Abrechnung Nr\\. [\\d]+)$");
             Pattern pBaseCurrency = Pattern.compile("^.* Preis\\/(?<baseCurrency>[\\w]{3}) .*$");
-            Pattern pNameIsin = Pattern.compile("^(Fonds: )?(?<name>((?!MusterFonds).)*) ISIN: (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) .*$");
+            Pattern pNameIsin = Pattern.compile("^(Fonds: )?(?<name>((?!MusterFonds).)*) ISIN: (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])( .*)?$");
 
             // Set end of line of the securities transaction block
             int endOfLineOfSecurityTransactionBlock = lines.length;
@@ -407,6 +403,9 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                     //
                     // Example:
                     // Fonds: PrivatFonds: Kontrolliert pro ISIN: DE000A0RPAN3 Verwaltungsvergütung: 1,55 % p. a.
+                    // Buchungs-/ Umsatzart Betrag/EUR Ausgabe- Preis/EUR Anteile
+                    //
+                    // Fonds: GLS Bank Aktienfonds Inhaber-Anteil ISIN: DE000A1W2CK8
                     // Buchungs-/ Umsatzart Betrag/EUR Ausgabe- Preis/EUR Anteile
                     //
                     // Fonds: UniGlobal ISIN: DE0008491051 Verwaltungsvergütung: 1,20 % p. a.
@@ -513,7 +512,17 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
         // 17.07.2017 Kauf 2.125,00
         // Anlage 2.125,00 0,00 148,75 14,286
         //
+        // 28.01.2026
+        // 27.01.2026 Kauf 200,00
+        //  Anlage 200,00 0,00 78,70 2,541
+        //
         // 19.11.2020 Verkauf *1 18.103,67 63,38 -285,637
+        //
+        // 07.01.2026
+        // 06.01.2026 Verkauf *1 200,00 78,11 -2,560
+        // Kapitalertragsteuer -1,01
+        // inklusive Solidaritätszuschlag
+        // Auszahlung 198,99
         //
         // 27.11.2017
         // 2 4.11.2017 Wiederanlage 94,78 0,00 142,61 0,665
@@ -521,11 +530,7 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
         // 01.03.2022 Anlage 4,24 25,5849 0,166
         // @formatter:on
         Transaction<BuySellEntry> pdfTransaction1 = new Transaction<>();
-        pdfTransaction1.subject(() -> {
-            BuySellEntry entry = new BuySellEntry();
-            entry.setType(PortfolioTransaction.Type.BUY);
-            return entry;
-        });
+        pdfTransaction1.subject(() -> new BuySellEntry(PortfolioTransaction.Type.BUY));
 
         Block firstRelevantLine1 = new Block("^[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4} (Kauf|Wiederanlage|Verkauf|Anlage) .*$");
         type.addBlock(firstRelevantLine1);
@@ -536,9 +541,35 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                             section -> section
                                     .attributes("date", "amount", "shares")
                                     .match("^(?<date>[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4}) Kauf (?<amount>[\\.,\\d]+)$")
-                                    .match("^Anlage [\\.,\\d]+ [\\.,\\d]+ [\\.,\\d]+ (?<shares>[\\.,\\d]+)$")
+                                    .match("^([\\s]+)?Anlage [\\.,\\d]+ [\\.,\\d]+ [\\.,\\d]+ (?<shares>[\\.,\\d]+)$")
                                     .assign((t, v) -> {
                                         Map<String, String> context = type.getCurrentContext();
+
+                                        Security securityData = getSecurity(context, v.getStartLineNumber());
+                                        if (securityData != null)
+                                        {
+                                            v.put("name", securityData.getName());
+                                            v.put("isin", securityData.getIsin());
+                                            v.put("currency", asCurrencyCode(securityData.getCurrency()));
+                                        }
+                                        t.setSecurity(getOrCreateSecurity(v));
+
+                                        t.setDate(asDate(stripBlanks(v.get("date"))));
+                                        t.setShares(asShares(v.get("shares")));
+                                        t.setCurrencyCode(asCurrencyCode(context.get("baseCurrency")));
+                                        t.setAmount(asAmount(v.get("amount")));
+                                    })
+                            ,
+                            section -> section
+                                    .attributes("date", "shares", "amount")
+                                    .match("^(?<date>[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4}) Verkauf \\*[\\d]+ [\\.,\\d]+ [\\.,\\d]+ \\-(?<shares>[\\.,\\d]+)$")
+                                    .match("^Kapitalertragsteuer \\-[\\.,\\d]+$")
+                                    .match("^Auszahlung (?<amount>[\\.,\\d]+)$")
+                                    .assign((t, v) -> {
+                                        Map<String, String> context = type.getCurrentContext();
+
+                                        // We switch to SELL
+                                        t.setType(PortfolioTransaction.Type.SELL);
 
                                         Security securityData = getSecurity(context, v.getStartLineNumber());
                                         if (securityData != null)
@@ -675,11 +706,7 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
         // 1 0.12.2020 Wiederanlage 362,80 0,00 53,91 6,730
         // @formatter:on
         Transaction<AccountTransaction> pdfTransaction2 = new Transaction<>();
-        pdfTransaction2.subject(() -> {
-            AccountTransaction transaction = new AccountTransaction();
-            transaction.setType(AccountTransaction.Type.DIVIDENDS);
-            return transaction;
-        });
+        pdfTransaction2.subject(() -> new AccountTransaction(AccountTransaction.Type.DIVIDENDS));
 
         Block firstRelevantLine2 = new Block("^(Gesamtaussch.ttung|Aussch.ttung) \\*[\\d]+ [\\.,\\d]+$", "^Bestand .*$");
         type.addBlock(firstRelevantLine2);
@@ -727,11 +754,7 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
         // Anlage 2,09 0,00 241,88 0,009
         // @formatter:on
         Transaction<PortfolioTransaction> pdfTransaction3 = new Transaction<>();
-        pdfTransaction3.subject(() -> {
-            PortfolioTransaction transaction = new PortfolioTransaction();
-            transaction.setType(PortfolioTransaction.Type.DELIVERY_INBOUND);
-            return transaction;
-        });
+        pdfTransaction3.subject(() -> new PortfolioTransaction(PortfolioTransaction.Type.DELIVERY_INBOUND));
 
         Block firstRelevantLine3 = new Block("^[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4} Ausgleichsbuchung Steuer.* .*$");
         type.addBlock(firstRelevantLine3);
@@ -781,11 +804,7 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
         // Anlage 458,99 0,00 37,77 12,152
         // @formatter:on
         Transaction<PortfolioTransaction> pdfTransaction4 = new Transaction<>();
-        pdfTransaction4.subject(() -> {
-            PortfolioTransaction transaction = new PortfolioTransaction();
-            transaction.setType(PortfolioTransaction.Type.DELIVERY_INBOUND);
-            return transaction;
-        });
+        pdfTransaction4.subject(() -> new PortfolioTransaction(PortfolioTransaction.Type.DELIVERY_INBOUND));
 
         Block firstRelevantLine4 = new Block("^[\\s\\d]{2,3}\\.[\\d]{2}\\.[\\d]{4} Umtausch .*$");
         type.addBlock(firstRelevantLine4);
@@ -858,11 +877,7 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
         // Postbox
         // @formatter:on
         Transaction<AccountTransaction> pdfTransaction5 = new Transaction<>();
-        pdfTransaction5.subject(() -> {
-            AccountTransaction transaction = new AccountTransaction();
-            transaction.setType(AccountTransaction.Type.FEES);
-            return transaction;
-        });
+        pdfTransaction5.subject(() -> new AccountTransaction(AccountTransaction.Type.FEES));
 
         Block firstRelevantLine5 = new Block("^Depotgeb.hr .*$", "^Bestand .*$");
         type.addBlock(firstRelevantLine5);
@@ -892,11 +907,7 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
         // inklusive Solidaritätszuschlag
         // @formatter:on
         Transaction<AccountTransaction> pdfTransaction6 = new Transaction<>();
-        pdfTransaction6.subject(() -> {
-            AccountTransaction transaction = new AccountTransaction();
-            transaction.setType(AccountTransaction.Type.TAX_REFUND);
-            return transaction;
-        });
+        pdfTransaction6.subject(() -> new AccountTransaction(AccountTransaction.Type.TAX_REFUND));
 
         Block firstRelevantLine6 = new Block("^Erstattung Kapitalertragsteuer .*$", "^Bestand .*$");
         type.addBlock(firstRelevantLine6);
@@ -925,11 +936,7 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
         // Erstattung Kirchensteuer 1,27
         // @formatter:on
         Transaction<AccountTransaction> pdfTransaction7 = new Transaction<>();
-        pdfTransaction7.subject(() -> {
-            AccountTransaction transaction = new AccountTransaction();
-            transaction.setType(AccountTransaction.Type.TAX_REFUND);
-            return transaction;
-        });
+        pdfTransaction7.subject(() -> new AccountTransaction(AccountTransaction.Type.TAX_REFUND));
 
         Block firstRelevantLine7 = new Block("^Erstattung Kirchensteuer .*$", "^Bestand .*$");
         type.addBlock(firstRelevantLine7);
@@ -965,11 +972,7 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
 
         pdfTransaction //
 
-                        .subject(() -> {
-                            AccountTransaction accountTransaction = new AccountTransaction();
-                            accountTransaction.setType(AccountTransaction.Type.TAX_REFUND);
-                            return accountTransaction;
-                        })
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.TAX_REFUND))
 
                         // @formatter:off
                         // Ausmachender Betrag 29,57 EUR
@@ -1036,12 +1039,12 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                             if (type.getCurrentContext().getBoolean(IS_JOINT_ACCOUNT))
                             {
                                 // Account 1
-                                v.put("currency", v.get("currency1"));
+                                v.put("currency", asCurrencyCode(v.get("currency1")));
                                 v.put("tax", v.get("tax1"));
                                 processTaxEntries(t, v, type);
 
                                 // Account 2
-                                v.put("currency", v.get("currency2"));
+                                v.put("currency", asCurrencyCode(v.get("currency2")));
                                 v.put("tax", v.get("tax2"));
                                 processTaxEntries(t, v, type);
                             }
@@ -1071,12 +1074,12 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                             if (type.getCurrentContext().getBoolean(IS_JOINT_ACCOUNT))
                             {
                                 // Account 1
-                                v.put("currency", v.get("currency1"));
+                                v.put("currency", asCurrencyCode(v.get("currency1")));
                                 v.put("tax", v.get("tax1"));
                                 processTaxEntries(t, v, type);
 
                                 // Account 2
-                                v.put("currency", v.get("currency2"));
+                                v.put("currency", asCurrencyCode(v.get("currency2")));
                                 v.put("tax", v.get("tax2"));
                                 processTaxEntries(t, v, type);
                             }
@@ -1105,12 +1108,12 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                             if (type.getCurrentContext().getBoolean(IS_JOINT_ACCOUNT))
                             {
                                 // Account 1
-                                v.put("currency", v.get("currency1"));
+                                v.put("currency", asCurrencyCode(v.get("currency1")));
                                 v.put("tax", v.get("tax1"));
                                 processTaxEntries(t, v, type);
 
                                 // Account 2
-                                v.put("currency", v.get("currency2"));
+                                v.put("currency", asCurrencyCode(v.get("currency2")));
                                 v.put("tax", v.get("tax2"));
                                 processTaxEntries(t, v, type);
                             }
@@ -1129,6 +1132,19 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
                         .section("creditableWithHoldingTax", "currency").optional() //
                         .match("^Anrechenbare Quellensteuer [\\.,\\d]+([\\s]+)?% .* (?<creditableWithHoldingTax>[\\.,\\d]+) (?<currency>[\\w]{3})$") //
                         .assign((t, v) -> processWithHoldingTaxEntries(t, v, "creditableWithHoldingTax", type))
+
+                        // @formatter:off
+                        // Kapitalertragsteuer -1,01
+                        // inklusive Solidaritätszuschlag
+                        // @formatter:on
+                        .section("tax").optional() //
+                        .match("^Kapitalertragsteuer \\-(?<tax>[\\.,\\d]+)$") //
+                        .assign((t, v) -> {
+                            Map<String, String> context = type.getCurrentContext();
+
+                            v.put("currency", asCurrencyCode(context.get("baseCurrency")));
+                            processTaxEntries(t, v, type);
+                        })
 
                         // @formatter:off
                         // abgeführte Kapitalertragsteuer 0,00
@@ -1196,9 +1212,10 @@ public class DZBankGruppePDFExtractor extends AbstractPDFExtractor
 
                         // @formatter:off
                         // Anlage 2.125,00 2,00 113,45 18,730
+                        //  Anlage 200,00 0,00 78,70 2,541
                         // @formatter:on
                         .section("amount", "percentageFee").optional() //
-                        .match("^Anlage (?<amount>[\\.,\\d]+) (?<percentageFee>[\\.,\\d]+) [\\.,\\d]+ [\\.,\\d]+") //
+                        .match("^([\\s]+)?Anlage (?<amount>[\\.,\\d]+) (?<percentageFee>[\\.,\\d]+) [\\.,\\d]+ [\\.,\\d]+$") //
                         .assign((t, v) -> {
                             Map<String, String> context = type.getCurrentContext();
                             v.put("currency", asCurrencyCode(context.get("baseCurrency")));

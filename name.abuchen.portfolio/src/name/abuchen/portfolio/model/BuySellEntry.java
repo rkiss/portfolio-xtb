@@ -17,6 +17,12 @@ public class BuySellEntry implements CrossEntry, Annotated
         this(null, null);
     }
 
+    public BuySellEntry(Type type)
+    {
+        this(null, null);
+        setType(type);
+    }
+
     public BuySellEntry(Portfolio portfolio, Account account)
     {
         this(portfolio, new PortfolioTransaction(), account, new AccountTransaction());
@@ -138,12 +144,14 @@ public class BuySellEntry implements CrossEntry, Annotated
             portfolioTransaction.setDateTime(accountTransaction.getDateTime());
             portfolioTransaction.setSecurity(accountTransaction.getSecurity());
             portfolioTransaction.setNote(accountTransaction.getNote());
+            portfolioTransaction.setSource(accountTransaction.getSource());
         }
         else if (t == portfolioTransaction)
         {
             accountTransaction.setDateTime(portfolioTransaction.getDateTime());
             accountTransaction.setSecurity(portfolioTransaction.getSecurity());
             accountTransaction.setNote(portfolioTransaction.getNote());
+            accountTransaction.setSource(portfolioTransaction.getSource());
         }
         else
         {

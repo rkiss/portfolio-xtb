@@ -35,6 +35,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
         addBuySellTransaction();
         addBuyTransactionFundsSavingsPlan();
         addDividendeTransaction();
+        addAdvanceTaxTransaction();
         addAccountStatementTransaction();
     }
 
@@ -46,7 +47,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
 
     private void addBuySellTransaction()
     {
-        var type = new DocumentType("Abrechnung: (Kauf|Verkauf|Zeichnung) von Wertpapieren");
+        final var type = new DocumentType("Abrechnung: (Kauf|Verkauf|Zeichnung) von Wertpapieren");
         this.addDocumentTyp(type);
 
         var pdfTransaction = new Transaction<BuySellEntry>();
@@ -57,11 +58,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
 
         pdfTransaction //
 
-                        .subject(() -> {
-                            var portfolioTransaction = new BuySellEntry();
-                            portfolioTransaction.setType(PortfolioTransaction.Type.BUY);
-                            return portfolioTransaction;
-                        })
+                        .subject(() -> new BuySellEntry(PortfolioTransaction.Type.BUY))
 
                         // Is type --> "Verkauf" change from BUY to SELL
                         .section("type").optional() //
@@ -72,6 +69,18 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                         })
 
                         .oneOf( //
+                        // @formatter:off
+                                        // 057 5567849 57 LENOVO GROUP LTD.REGISTERED SHARES O.N. 1/2
+                                        // WKN 894983 Nominal ST 8.000
+                                        // ISIN HK0992009065 Kurs EUR 1,025
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("name", "wkn", "isin", "currency") //
+                                                        .match("^[\\d]{3} [\\d]+ [\\d]{2} (?<name>.*) [\\d]\\/[\\d]{1,2}$") //
+                                                        .match("^WKN (?<wkn>[A-Z0-9]{6}) Nominal ST [\\.,\\d]+$") //
+                                                        .match("^ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) Kurs (?<currency>[A-Z]{3}).*$") //
+                                                        .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))),
+
                                         // @formatter:off
                                         // 123 1234567 00 BASF SE
                                         // WKN BASF11 Nominal ST 19
@@ -83,6 +92,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                                         .match("^WKN (?<wkn>[A-Z0-9]{6}) Nominal ST [\\.,\\d]+$") //
                                                         .match("^ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) Kurs (?<currency>[A-Z]{3}).*$") //
                                                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))),
+
                                         // @formatter:off
                                         // 444 1234567 02 IVU TRAFFIC TECHNOLOGIES AG INH.AKT. O.N. 1/2
                                         // WKN 744850 Nominal 120
@@ -94,6 +104,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                                         .match("^WKN (?<wkn>[A-Z0-9]{6}) Nominal [\\.,\\d]+$") //
                                                         .match("^ISIN (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9]) .* \\((?<currency>[A-Z]{3})\\).*$") //
                                                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))),
+
                                         // @formatter:off
                                         // 123 1234567 01 6,875% TÜRKEI, REPUBLIK NT.06 17.M/S 03.36 1/2
                                         // WKN A0GLU5 Nominal USD 5.000,00
@@ -157,10 +168,11 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                                         .assign((t, v) -> t.setDate(asDate(v.get("date"), v.get("time")))),
                                         // @formatter:off
                                         // Belegnummer 1234567890 / 123456 Schlusstag/-zeit MEZ 02.04.2015 / 09:04
+                                        // Belegnummer 1595497338 / 718623085 Schlusstag/-zeit MEZ 20.03.2026 / 08:00:46
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date", "time") //
-                                                        .match("^Belegnummer .* Schlusstag\\/\\-zeit .* (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) \\/ (?<time>[\\d]{2}:[\\d]{2})$") //
+                                                        .match("^Belegnummer .* Schlusstag\\/\\-zeit .* (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) \\/ (?<time>[\\d]{2}:[\\d]{2}(:[\\d]{2})?)$") //
                                                         .assign((t, v) -> t.setDate(asDate(v.get("date"), v.get("time")))),
                                         // @formatter:off
                                         // Belegnummer 1039975477 / 91752537 Schlusstag/-zeit MEZ 23.07.2024 18:20
@@ -183,7 +195,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                         // EUR 9.613,77
                                         // @formatter:on
                                         section -> section //
-                                                        .attributes("amount", "currency") //
+                                                        .attributes("currency", "amount") //
                                                         .find("Gesamtbetrag") //
                                                         .match("^(?<currency>[A-Z]{3}) (?<amount>[\\.,\\d]+)$") //
                                                         .assign((t, v) -> {
@@ -192,10 +204,11 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
                                                         }),
                                         // @formatter:off
                                         // Buchung auf Kontonummer 1234567 40 mit Wertstellung 08.04.2015 EUR 675,50
+                                        // Buchung auf Kontonummer EUR 7.185,60
                                         // @formatter:on
                                         section -> section //
-                                                        .attributes("amount", "currency") //
-                                                        .match("^Buchung auf Kontonummer [\\s\\d]+ mit Wertstellung [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} (?<currency>[A-Z]{3}) (?<amount>[\\.,\\d]+)$") //
+                                                        .attributes("currency", "amount") //
+                                                        .match("^Buchung auf Kontonummer .*(?<currency>[A-Z]{3}) (?<amount>[\\.,\\d]+)$") //
                                                         .assign((t, v) -> {
                                                             t.setAmount(asAmount(v.get("amount")));
                                                             t.setCurrencyCode(asCurrencyCode(v.get("currency")));
@@ -236,7 +249,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
 
     private void addBuyTransactionFundsSavingsPlan()
     {
-        var type = new DocumentType("(db AnsparPlan|Verm.gensSparplan)");
+        final var type = new DocumentType("(db AnsparPlan|Verm.gensSparplan)");
         this.addDocumentTyp(type);
 
         var pdfTransaction = new Transaction<BuySellEntry>();
@@ -248,11 +261,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
 
         pdfTransaction //
 
-                        .subject(() -> {
-                            var portfolioTransaction = new BuySellEntry();
-                            portfolioTransaction.setType(PortfolioTransaction.Type.BUY);
-                            return portfolioTransaction;
-                        })
+                        .subject(() -> new BuySellEntry(PortfolioTransaction.Type.BUY))
 
                         .oneOf( //
                         // @formatter:off
@@ -321,7 +330,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
 
     private void addDividendeTransaction()
     {
-        var type = new DocumentType("(Dividendengutschrift|Ertragsgutschrift|Kupongutschrift)");
+        final var type = new DocumentType("(Dividendengutschrift|Ertragsgutschrift|Kupongutschrift)");
         this.addDocumentTyp(type);
 
         var firstRelevantLine = new Block("^(Dividendengutschrift|Ertragsgutschrift|Kupongutschrift)$");
@@ -332,11 +341,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
 
         pdfTransaction //
 
-                        .subject(() -> {
-                            var accountTransaction = new AccountTransaction();
-                            accountTransaction.setType(AccountTransaction.Type.DIVIDENDS);
-                            return accountTransaction;
-                        })
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.DIVIDENDS))
 
                         .oneOf( //
                                         // @formatter:off
@@ -465,6 +470,93 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
         addFeesSectionsTransaction(pdfTransaction, type);
     }
 
+    private void addAdvanceTaxTransaction()
+    {
+        final var type = new DocumentType("Vorabpauschale");
+        this.addDocumentTyp(type);
+
+        var pdfTransaction = new Transaction<AccountTransaction>();
+
+        var firstRelevantLine = new Block();
+        type.addBlock(firstRelevantLine);
+        firstRelevantLine.set(pdfTransaction);
+
+        pdfTransaction //
+
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.TAXES))
+
+                        // @formatter:off
+                        // Stück WKN ISIN
+                        // 300,000000 A1C9KK IE00B4X9L533
+                        // HSBC MSCI WORLD UCITS ETF FUNDS
+                        // Vorabpauschale Jahreswert (p.St.) 0,1508190400 EUR Kalenderjahr 2025
+                        // @formatter:on
+                        .section("wkn", "isin", "name", "currency") //
+                        .find("St.ck WKN ISIN")
+                        .match("^[\\.,\\d]+ (?<wkn>[A-Z0-9]{6}) (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
+                        .match("(?<name>.*)") //
+                        .match("^Vorabpauschale Jahreswert .* [\\.,\\d]+ (?<currency>[A-Z]{3}).*$") //
+                        .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v)))
+
+                        // @formatter:off
+                        // Stück WKN ISIN
+                        // 3.000,000000 A1C9KK IE00B4X9L533
+                        // @formatter:on
+                        .section("shares") //
+                        .find("St.ck WKN ISIN").match("^(?<shares>[\\.,\\d]+) [A-Z0-9]{6} [A-Z]{2}[A-Z0-9]{9}[0-9]$") //
+                        .assign((t, v) -> t.setShares(asShares(v.get("shares"))))
+
+                        .oneOf( //
+                                        // @formatter:off
+                                        // Belastung mit Wert 02.01.2026 8,87 EUR
+                                        // @formatter:on
+                                        section -> section.attributes("date") //
+                                                        .match("^Belastung mit Wert (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) .*$") //
+                                                        .assign((t, v) -> t.setDateTime(asDate(v.get("date")))),
+
+                                        // fallback to the document date as documents
+                                        // with zero taxes have no other date
+                                        //
+                                        // @formatter:off
+                                        // 15. Januar 2026
+                                        // @formatter:on
+                                        section -> section.attributes("date") //
+                                                        .match("^(?<date>[\\d]{2}\\. \\p{L}+ [\\d]{4})$") //
+                                                        .assign((t, v) -> t.setDateTime(asDate(v.get("date"))))                          
+                        )
+
+                        .oneOf( //
+                                        // @formatter:off
+                                        // Belastung mit Wert 02.01.2026 8,87 EUR
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("currency", "amount") //
+                                                        .match("^Belastung mit Wert [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} (?<amount>[\\.,\\d]+) (?<currency>[A-Z]{3})$") //
+                                                        .assign((t, v) -> {
+                                                            t.setCurrencyCode(asCurrencyCode(v.get("currency")));
+                                                            t.setAmount(asAmount(v.get("amount")));
+                                                        }),
+
+                                        // @formatter:off
+                                        // KESt-pflichtige Vorabpauschale 0,00 EUR
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("currency", "amount") //
+                                                        .match("^KESt-pflichtige Vorabpauschale (?<amount>[\\.,\\d]+) (?<currency>[A-Z]{3})$") //
+                                                        .assign((t, v) -> {
+                                                            t.setCurrencyCode(asCurrencyCode(v.get("currency")));
+                                                            t.setAmount(asAmount(v.get("amount")));
+                                                        })
+                        )
+
+                        .wrap(t -> {
+                            if (t.getCurrencyCode() == null || t.getAmount() == 0)
+                                return new SkippedItem(new TransactionItem(t), Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
+
+                            return new TransactionItem(t);
+                        });
+    }
+
     private void addAccountStatementTransaction()
     {
         final var type = new DocumentType("Kontoauszug", //
@@ -494,11 +586,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
         depositRemovalBlock.setMaxSize(2);
         depositRemovalBlock.set(new Transaction<AccountTransaction>()
 
-                        .subject(() -> {
-                            var accountTransaction = new AccountTransaction();
-                            accountTransaction.setType(AccountTransaction.Type.DEPOSIT);
-                            return accountTransaction;
-                        })
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.DEPOSIT))
 
                         .oneOf( //
                                         // @formatter:off
@@ -688,11 +776,7 @@ public class DeutscheBankPDFExtractor extends AbstractPDFExtractor
         type.addBlock(blockFees);
         blockFees.set(new Transaction<AccountTransaction>()
 
-                        .subject(() -> {
-                            var accountTransaction = new AccountTransaction();
-                            accountTransaction.setType(AccountTransaction.Type.FEES);
-                            return accountTransaction;
-                        })
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.FEES))
 
                         .section("date", "amount", "note").optional() //
                         .documentContext("currency", "year") //

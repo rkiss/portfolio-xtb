@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.MessageFormat;
 import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +43,7 @@ import org.eclipse.swt.events.KeyListener;
 import org.eclipse.swt.events.MouseListener;
 import org.eclipse.swt.layout.FormLayout;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
@@ -59,7 +62,10 @@ import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.util.CurrencyProposalProvider;
 import name.abuchen.portfolio.ui.util.CurrencyToStringConverter;
 import name.abuchen.portfolio.ui.util.DatePicker;
+import name.abuchen.portfolio.ui.util.DateTimeToDateConverter;
+import name.abuchen.portfolio.ui.util.DateToDateTimeConverter;
 import name.abuchen.portfolio.ui.util.IValidatingConverter;
+import name.abuchen.portfolio.ui.util.NullableDateTimeDateSelectionProperty;
 import name.abuchen.portfolio.ui.util.SimpleDateTimeDateSelectionProperty;
 import name.abuchen.portfolio.ui.util.SimpleDateTimeTimeSelectionProperty;
 import name.abuchen.portfolio.ui.util.StringToCurrencyConverter;
@@ -320,6 +326,40 @@ public abstract class AbstractTransactionDialog extends TitleAreaDialog
         }
     }
 
+    public class ExDateInput
+    {
+        public final Button checkBox;
+        public final DatePicker date;
+
+        public ExDateInput(Composite editArea)
+        {
+            checkBox = new Button(editArea, SWT.CHECK);
+            checkBox.setText(Messages.ColumnExDate);
+            date = new DatePicker(editArea);
+        }
+
+        public void bindDate(String property)
+        {
+            UpdateValueStrategy<LocalDate, LocalDateTime> targetToModel = new UpdateValueStrategy<>();
+            targetToModel.setConverter(new DateToDateTimeConverter());
+
+            UpdateValueStrategy<LocalDateTime, LocalDate> modelToTarget = new UpdateValueStrategy<>();
+            modelToTarget.setConverter(new DateTimeToDateConverter());
+
+            IObservableValue<LocalDate> targetObservable = new NullableDateTimeDateSelectionProperty()
+                            .observe(date.getControl());
+            IObservableValue<LocalDateTime> modelObservable = BeanProperties.value(property, LocalDateTime.class)
+                            .observe(model);
+            context.bindValue(targetObservable, modelObservable, targetToModel, modelToTarget);
+        }
+
+        public void setVisible(boolean visible)
+        {
+            checkBox.setVisible(visible);
+            date.getControl().setVisible(visible);
+        }
+    }
+
     public class ExchangeRateInput extends Input
     {
         public final ImageHyperlink buttonInvertExchangeRate;
@@ -388,10 +428,24 @@ public abstract class AbstractTransactionDialog extends TitleAreaDialog
      */
     private boolean hasAtLeastOneSuccessfulEdit = false;
 
+    private boolean isModeless = false;
+
     public AbstractTransactionDialog(Shell parentShell)
     {
         super(parentShell);
         setTitleImage(Images.BANNER.image());
+    }
+
+    /**
+     * Opens the dialog without application modality and without blocking the
+     * caller. Used by the manual transaction entry page so that the PDF text
+     * view behind the wizard stays interactive (selectable / copyable) while a
+     * transaction is entered. Must be called before {@link #open()}.
+     */
+    public void setModeless(boolean isModeless)
+    {
+        this.isModeless = isModeless;
+        setBlockOnOpen(!isModeless);
     }
 
     protected void setModel(AbstractModel model)
@@ -420,7 +474,10 @@ public abstract class AbstractTransactionDialog extends TitleAreaDialog
     @Override
     protected int getShellStyle()
     {
-        return super.getShellStyle() | SWT.RESIZE;
+        int style = super.getShellStyle() | SWT.RESIZE;
+        if (isModeless)
+            style = (style & ~SWT.APPLICATION_MODAL) | SWT.MODELESS;
+        return style;
     }
 
     @Override
@@ -467,7 +524,6 @@ public abstract class AbstractTransactionDialog extends TitleAreaDialog
     protected void okPressed()
     {
         model.applyChanges();
-        PresetValues.setLastTransactionDate(model.getDate());
 
         hasAtLeastOneSuccessfulEdit = true;
 
@@ -480,7 +536,6 @@ public abstract class AbstractTransactionDialog extends TitleAreaDialog
         if (buttonId == SAVE_AND_NEW_ID)
         {
             model.applyChanges();
-            PresetValues.setLastTransactionDate(model.getDate());
             model.resetToNewTransaction();
 
             hasAtLeastOneSuccessfulEdit = true;
