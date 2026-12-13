@@ -8,6 +8,7 @@ import org.eclipse.e4.core.di.annotations.Optional;
 import org.eclipse.e4.core.di.extensions.Preference;
 import org.eclipse.e4.core.services.events.IEventBroker;
 
+import name.abuchen.portfolio.money.DiscreetMode;
 import name.abuchen.portfolio.online.Factory;
 import name.abuchen.portfolio.online.impl.AlphavantageQuoteFeed;
 import name.abuchen.portfolio.online.impl.CoinGeckoQuoteFeed;
@@ -20,6 +21,7 @@ import name.abuchen.portfolio.online.impl.FinnhubSearchProvider;
 import name.abuchen.portfolio.online.impl.LeewayQuoteFeed;
 import name.abuchen.portfolio.online.impl.LeewaySearchProvider;
 import name.abuchen.portfolio.online.impl.QuandlQuoteFeed;
+import name.abuchen.portfolio.online.impl.SiftingQuoteFeed;
 import name.abuchen.portfolio.online.impl.TwelveDataQuoteFeed;
 import name.abuchen.portfolio.online.impl.TwelveDataSearchProvider;
 import name.abuchen.portfolio.ui.UIConstants;
@@ -54,6 +56,19 @@ public class Preference2EnvAddon
 
         if (broker != null && currentWidth != ChartLineWidth.get())
             broker.post(UIConstants.Event.Global.CHART_LINE_WIDTH_CHANGED, ChartLineWidth.get());
+    }
+
+    @Inject
+    @Optional
+    public void setDiscreetMode(@Preference(value = UIConstants.Preferences.DISCREET_MODE) boolean active)
+    {
+        // pass the mode to the statically used DiscreetMode and let the views re-render
+
+        boolean current = DiscreetMode.isActive();
+        DiscreetMode.setActive(active);
+
+        if (broker != null && current != DiscreetMode.isActive())
+            broker.post(UIConstants.Event.Global.DISCREET_MODE, DiscreetMode.isActive());
     }
 
     @Inject
@@ -93,6 +108,13 @@ public class Preference2EnvAddon
     {
         Factory.getQuoteFeed(LeewayQuoteFeed.class).setApiKey(leewayApiKey);
         Factory.getSearchProvider(LeewaySearchProvider.class).setApiKey(leewayApiKey);
+    }
+
+    @Inject
+    @Optional
+    public void setSiftingApiKey(@Preference(value = UIConstants.Preferences.SIFTING_API_KEY) String siftingApiKey)
+    {
+        Factory.getQuoteFeed(SiftingQuoteFeed.class).setApiKey(siftingApiKey);
     }
 
     @Inject

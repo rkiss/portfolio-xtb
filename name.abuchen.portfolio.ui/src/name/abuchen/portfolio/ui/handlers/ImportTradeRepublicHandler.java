@@ -28,6 +28,7 @@ import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.editor.FilePathHelper;
 import name.abuchen.portfolio.ui.editor.PortfolioPart;
+import name.abuchen.portfolio.ui.util.FlatpakDocumentPortal;
 import name.abuchen.portfolio.ui.wizards.datatransfer.ImportExtractedItemsWizard;
 import name.abuchen.portfolio.ui.wizards.datatransfer.ImportWizardDialog;
 
@@ -79,6 +80,9 @@ public class ImportTradeRepublicHandler
             if (filenames.length == 0)
                 return;
 
+            if (!FlatpakDocumentPortal.checkSelectedFiles(shell, fileDialog.getFilterPath(), filenames))
+                return;
+
             helper.savePath(fileDialog.getFilterPath());
 
             List<Extractor.InputFile> files = new ArrayList<>();
@@ -107,6 +111,7 @@ public class ImportTradeRepublicHandler
             var preferences = portfolioPart.getPreferenceStore();
 
             var wizard = new ImportExtractedItemsWizard(client, preferences, result, e, new HashMap<>(), portfolioPart);
+            wizard.setWindowTitle(Messages.CSVImportWizardTitle);
             portfolioPart.inject(wizard);
             var dialog = new ImportWizardDialog(Display.getDefault().getActiveShell(), wizard);
             dialog.open();

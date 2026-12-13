@@ -43,6 +43,7 @@ import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.editor.FilePathHelper;
 import name.abuchen.portfolio.ui.editor.PortfolioPart;
+import name.abuchen.portfolio.ui.util.FlatpakDocumentPortal;
 import name.abuchen.portfolio.ui.wizards.datatransfer.ImportExtractedItemsWizard;
 import name.abuchen.portfolio.ui.wizards.datatransfer.ImportWizardDialog;
 
@@ -93,6 +94,13 @@ public class ImportPDFHandler
 
     public static void runImport(PortfolioPart part, Shell shell, Client client, Account account, Portfolio portfolio)
     {
+        runImport(part, shell, client, account, portfolio, UIConstants.Preferences.PDF_IMPORT_PATH,
+                        Messages.PDFImportFilterName, "*.pdf;*.PDF;*.zip;*.ZIP"); //$NON-NLS-1$
+    }
+
+    /* package */ static void runImport(PortfolioPart part, Shell shell, Client client, Account account,
+                    Portfolio portfolio, String pathPreference, String filterName, String filterExtensions)
+    {
         if (client.getAccounts().isEmpty())
         {
             MessageDialog.openError(shell, Messages.LabelError, Messages.MsgErrorAccountNotExist);
@@ -113,18 +121,21 @@ public class ImportPDFHandler
         else if (account != null)
             qualifier = account.getUUID();
 
-        FilePathHelper helper = new FilePathHelper(part, UIConstants.Preferences.PDF_IMPORT_PATH, qualifier);
+        FilePathHelper helper = new FilePathHelper(part, pathPreference, qualifier);
 
         FileDialog fileDialog = new FileDialog(shell, SWT.OPEN | SWT.MULTI);
         fileDialog.setText(Messages.PDFImportWizardAssistant);
-        fileDialog.setFilterNames(new String[] { Messages.PDFImportFilterName });
-        fileDialog.setFilterExtensions(new String[] { "*.pdf;*.PDF;*.zip;*.ZIP" }); //$NON-NLS-1$
+        fileDialog.setFilterNames(new String[] { filterName });
+        fileDialog.setFilterExtensions(new String[] { filterExtensions });
         fileDialog.setFilterPath(helper.getPath());
         fileDialog.open();
 
         String[] filenames = fileDialog.getFileNames();
 
         if (filenames.length == 0)
+            return;
+
+        if (!FlatpakDocumentPortal.checkSelectedFiles(shell, fileDialog.getFilterPath(), filenames))
             return;
 
         helper.savePath(fileDialog.getFilterPath());
@@ -213,11 +224,15 @@ public class ImportPDFHandler
                 }
             });
         }
-        catch (IllegalArgumentException | InvocationTargetException | InterruptedException e)
+        catch (IllegalArgumentException | InvocationTargetException e)
         {
             PortfolioPlugin.log(e);
             String message = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();
             MessageDialog.openError(shell, Messages.LabelError, message);
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
         }
     }
 

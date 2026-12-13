@@ -5,6 +5,7 @@ import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.dividend;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasAmount;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasCurrencyCode;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasDate;
+import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasExDate;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasFees;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasForexGrossValue;
 import static name.abuchen.portfolio.datatransfer.ExtractorMatchers.hasGrossValue;
@@ -178,7 +179,8 @@ public class RaisinBankAGPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2024-06-26T00:00"), hasShares(154.9996), //
+                        hasDate("2024-06-26T00:00"), hasExDate(null), //
+                        hasShares(154.9996), //
                         hasSource("Dividende01.txt"), //
                         hasNote("Auftragsnummer: 680ZY015-5cfb-4240-961c-865127t5147j"), //
                         hasAmount("EUR", 92.21), hasGrossValue("EUR", 114.67), //
@@ -212,7 +214,8 @@ public class RaisinBankAGPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2024-07-01T00:00"), hasShares(6.38096), //
+                        hasDate("2024-07-01T00:00"), hasExDate(null), //
+                        hasShares(6.38096), //
                         hasSource("Dividende02.txt"), //
                         hasNote("Auftragsnummer: 237dcf5e-bbe9-4127-9eef-4153d9c85ccf"), //
                         hasAmount("EUR", 2.38), hasGrossValue("EUR", 2.91), //
@@ -247,7 +250,8 @@ public class RaisinBankAGPDFExtractorTest
 
         // check dividends transaction
         assertThat(results, hasItem(dividend( //
-                        hasDate("2024-07-01T00:00"), hasShares(6.38096), //
+                        hasDate("2024-07-01T00:00"), hasExDate(null), //
+                        hasShares(6.38096), //
                         hasSource("Dividende02.txt"), //
                         hasNote("Auftragsnummer: 237dcf5e-bbe9-4127-9eef-4153d9c85ccf"), //
                         hasAmount("EUR", 2.38), hasGrossValue("EUR", 2.91), //
@@ -292,6 +296,40 @@ public class RaisinBankAGPDFExtractorTest
                         hasSource("Vorabpauschale01.txt"), //
                         hasNote("Dokument ID: 2B872G39-X017-1587-197O-25Ekj9aZ1321"), //
                         hasAmount("EUR", 13.47), hasGrossValue("EUR", 13.47), //
+                        hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
+    }
+
+    @Test
+    public void testVorabpauschale02()
+    {
+        var extractor = new RaisinBankAGPDFExtractor(new Client());
+
+        List<Exception> errors = new ArrayList<>();
+
+        var results = extractor.extract(PDFInputFile.loadTestCase(getClass(), "Vorabpauschale02.txt"), errors);
+
+        assertThat(errors, empty());
+        assertThat(countSecurities(results), is(1L));
+        assertThat(countBuySell(results), is(0L));
+        assertThat(countAccountTransactions(results), is(1L));
+        assertThat(countAccountTransfers(results), is(0L));
+        assertThat(countItemsWithFailureMessage(results), is(0L));
+        assertThat(countSkippedItems(results), is(0L));
+        assertThat(results.size(), is(2));
+        new AssertImportActions().check(results, "EUR");
+
+        // check security
+        assertThat(results, hasItem(security( //
+                        hasIsin("IE00BKX55R35"), hasWkn(null), hasTicker(null), //
+                        hasName("Vanguard FTSE N.America U.ETF Registered Shares USD Dis.oN"), //
+                        hasCurrencyCode("EUR"))));
+
+        // check taxes transaction
+        assertThat(results, hasItem(taxes( //
+                        hasDate("2026-01-02T00:00"), hasShares(77.20617), //
+                        hasSource("Vorabpauschale02.txt"), //
+                        hasNote("Dokument ID: ca4ae61c-9c5c-4b5e-9893-5cvv488ds844"), //
+                        hasAmount("EUR", 11.65), hasGrossValue("EUR", 11.65), //
                         hasTaxes("EUR", 0.00), hasFees("EUR", 0.00))));
     }
 }

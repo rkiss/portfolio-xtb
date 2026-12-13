@@ -183,11 +183,16 @@ public class EarningsByTaxonomyChartWidget extends CircularChartWidget<Map<Inves
     }
 
     @Override
-    protected void createCircularSeries(Map<InvestmentVehicle, Item> vehicle2money)
+    protected void createCircularSeries(Map<InvestmentVehicle, Item> data)
     {
         Taxonomy taxonomy = get(TaxonomyConfig.class).getTaxonomy();
         if (taxonomy == null)
             return;
+
+        // work on a copy: the dashboard caches the calculated data and passes
+        // the same map again when the widget is recreated (e.g. switching the
+        // dashboard tab). The items are distributed (and reduced) below.
+        var vehicle2money = new HashMap<>(data);
 
         // pie charts cannot have negative pie slides --> remember the removed
         // items in order to display them in the tool tip
@@ -243,7 +248,8 @@ public class EarningsByTaxonomyChartWidget extends CircularChartWidget<Map<Inves
             for (Item item : nodes)
             {
                 String nodeId = classification.getId() + '/' + item.vehicle().getUUID();
-                Node n = rootNode.addChild(nodeId, item.value() / Values.Amount.divider());
+                // Unlike addChild, no model update per node
+                Node n = new Node(nodeId, item.value() / Values.Amount.divider(), rootNode);
                 n.setData(new ToolTipItem(classification, sum, item.vehicle(), item.value()));
                 id2color.put(nodeId, resources.createColor(ColorConversion.hex2RGB(classification.getColor())));
             }
@@ -258,7 +264,7 @@ public class EarningsByTaxonomyChartWidget extends CircularChartWidget<Map<Inves
                         .sorted((a, b) -> Long.compare(b.value(), a.value())) //
                         .forEach(item -> {
                             String nodeId = item.vehicle().getUUID();
-                            Node n = rootNode.addChild(nodeId, item.value() / Values.Amount.divider());
+                            Node n = new Node(nodeId, item.value() / Values.Amount.divider(), rootNode);
                             n.setData(new ToolTipItem(unassigned, sum, item.vehicle(), item.value()));
                             id2color.put(nodeId, Colors.OTHER_CATEGORY);
                         });
@@ -268,6 +274,11 @@ public class EarningsByTaxonomyChartWidget extends CircularChartWidget<Map<Inves
         {
             circularSeries.setSeries(new String[] { Messages.MsgWarningPieChartNoValues }, new double[] { 0 });
             circularSeries.setColor(Messages.MsgWarningPieChartNoValues, Colors.LIGHT_GRAY);
+        }
+        else
+        {
+            // Update once for all nodes, before the colors: it overwrites them
+            circularSeries.getNodeDataModel().update();
         }
 
         id2color.forEach(circularSeries::setColor);

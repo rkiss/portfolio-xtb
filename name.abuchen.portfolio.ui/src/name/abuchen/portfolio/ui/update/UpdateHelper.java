@@ -85,7 +85,7 @@ public final class UpdateHelper
 
     public void runUpdateWithUIMonitor()
     {
-        runWithUIMonitor(monitor -> resolveAndInstall(monitor, this::confirmUpdate));
+        runWithUIMonitor(monitor -> resolveAndInstall(monitor, this::confirmUpdate, true));
     }
 
     /**
@@ -137,7 +137,35 @@ public final class UpdateHelper
 
         var outcome = new Outcome[] { Outcome.FAILED };
 
-        runWithUIMonitor(monitor -> outcome[0] = resolveAndInstall(monitor, this::isUpdateAllowed));
+        runWithUIMonitor(monitor -> outcome[0] = resolveAndInstall(monitor, this::isUpdateAllowed, true));
+
+        return outcome[0];
+    }
+
+    /**
+     * Same as {@link #promptAndInstallLatest} but used while the application
+     * is closing. Messages that only make sense while the application keeps
+     * running - that a restart is required, or that the update site does not
+     * offer an update anymore - are not shown. An error is reported before
+     * this method returns because a dialog opened asynchronously would not be
+     * shown anymore once the application has been closed.
+     */
+    public Outcome promptAndInstallLatestOnExit(NewVersion newVersion)
+    {
+        if (!confirmUpdate(newVersion))
+            return Outcome.CANCELED;
+
+        var outcome = new Outcome[] { Outcome.FAILED };
+
+        var error = runWithUIMonitorAndReturnError(
+                        monitor -> outcome[0] = resolveAndInstall(monitor, this::isUpdateAllowed, false));
+
+        if (error != null)
+        {
+            PortfolioPlugin.log(error);
+            Display.getDefault().syncExec(() -> ErrorDialog.openError(Display.getDefault().getActiveShell(),
+                            Messages.LabelError, Messages.MsgErrorUpdating, error.getStatus()));
+        }
 
         return outcome[0];
     }
@@ -145,9 +173,14 @@ public final class UpdateHelper
     /**
      * Resolves the update again and installs it if the given check confirms
      * that it may be installed.
+     *
+     * @param notifyUser
+     *            if true, tells the user that a restart is required after the
+     *            installation and that there is no update if the update site
+     *            does not offer one anymore
      */
-    private Outcome resolveAndInstall(IProgressMonitor monitor, Predicate<NewVersion> isConfirmed)
-                    throws CoreException
+    private Outcome resolveAndInstall(IProgressMonitor monitor, Predicate<NewVersion> isConfirmed,
+                    boolean notifyUser) throws CoreException
     {
         if (!isInAppUpdateEnabled())
             return Outcome.NOTHING_TO_UPDATE;
@@ -162,8 +195,10 @@ public final class UpdateHelper
 
         if (latest == null)
         {
-            Display.getDefault().asyncExec(() -> MessageDialog.openInformation(Display.getDefault().getActiveShell(),
-                            Messages.LabelInfo, Messages.MsgNoUpdatesAvailable));
+            if (notifyUser)
+                Display.getDefault()
+                                .asyncExec(() -> MessageDialog.openInformation(Display.getDefault().getActiveShell(),
+                                                Messages.LabelInfo, Messages.MsgNoUpdatesAvailable));
             return Outcome.NOTHING_TO_UPDATE;
         }
 
@@ -171,7 +206,9 @@ public final class UpdateHelper
             return Outcome.CANCELED;
 
         runUpdateOperation(sub.newChild(100));
-        promptForRestart();
+
+        if (notifyUser)
+            promptForRestart();
 
         return Outcome.INSTALLED;
     }
@@ -341,7 +378,9 @@ public final class UpdateHelper
         if (operation == null)
             checkForUpdates(monitor);
 
-        checkWritePermissions();
+        File installDir = getInstallDir();
+
+        checkWritePermissions(installDir);
 
         ProvisioningJob job = operation.getProvisioningJob(null);
         IStatus status = job.runModal(monitor);
@@ -350,6 +389,45 @@ public final class UpdateHelper
             throw new OperationCanceledException();
         if (status.getSeverity() != IStatus.OK)
             throw new CoreException(status);
+
+        // a self-update bypasses the installer, which writes the version
+        // Windows shows (#3658)
+        try
+        {
+            WindowsUninstallRegistry.updateInstalledVersion(installedVersion(), installDir);
+        }
+        catch (RuntimeException e)
+        {
+            // the update is installed: still prompt for the restart
+            PortfolioPlugin.log(e);
+        }
+    }
+
+    private String installedVersion()
+    {
+        // selected, not possible updates: those also list older versions
+        Update[] updates = operation.getSelectedUpdates();
+
+        for (Update update : updates)
+        {
+            if (WindowsUninstallRegistry.belongsToApplication(update.replacement.getId()))
+                return update.replacement.getVersion().toString();
+        }
+
+        return null;
+    }
+
+    private File getInstallDir()
+    {
+        Location installLocation = Platform.getInstallLocation();
+        if (installLocation == null)
+            return null;
+
+        URL url = installLocation.getURL();
+        if (url == null)
+            return null;
+
+        return URLUtil.toFile(url);
     }
 
     /**
@@ -357,17 +435,10 @@ public final class UpdateHelper
      * installation. Particularly on Windows, we might have to prompt users to
      * run PP as administrator.
      */
-    private void checkWritePermissions() throws CoreException
+    private void checkWritePermissions(File installDir) throws CoreException
     {
-        Location installLocation = Platform.getInstallLocation();
-        if (installLocation == null)
+        if (installDir == null)
             return;
-
-        URL url = installLocation.getURL();
-        if (url == null)
-            return;
-
-        File installDir = URLUtil.toFile(url);
 
         boolean canWrite = canWrite(installDir);
 
@@ -420,6 +491,24 @@ public final class UpdateHelper
 
     private void runWithUIMonitor(Task task)
     {
+        var error = runWithUIMonitorAndReturnError(task);
+
+        if (error != null)
+        {
+            PortfolioPlugin.log(error);
+            Display.getDefault().asyncExec(() -> ErrorDialog.openError(Display.getDefault().getActiveShell(),
+                            Messages.LabelError, Messages.MsgErrorUpdating, error.getStatus()));
+        }
+    }
+
+    /**
+     * Runs the task with a progress monitor dialog and returns the error the
+     * task has failed with - or null. The caller decides how to report it.
+     */
+    private CoreException runWithUIMonitorAndReturnError(Task task)
+    {
+        var error = new CoreException[1];
+
         Display.getDefault().syncExec(() -> {
             try
             {
@@ -430,10 +519,7 @@ public final class UpdateHelper
                     }
                     catch (CoreException e)
                     {
-                        PortfolioPlugin.log(e);
-                        Display.getDefault()
-                                        .asyncExec(() -> ErrorDialog.openError(Display.getDefault().getActiveShell(),
-                                                        Messages.LabelError, Messages.MsgErrorUpdating, e.getStatus()));
+                        error[0] = e;
                     }
                 });
             }
@@ -447,5 +533,7 @@ public final class UpdateHelper
                 Thread.currentThread().interrupt();
             }
         });
+
+        return error[0];
     }
 }

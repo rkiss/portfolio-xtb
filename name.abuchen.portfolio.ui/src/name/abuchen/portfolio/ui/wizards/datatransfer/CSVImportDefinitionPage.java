@@ -114,6 +114,7 @@ import name.abuchen.portfolio.ui.util.action.MenuContribution;
 import name.abuchen.portfolio.ui.util.viewers.ColumnEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.ColumnEditingSupportWrapper;
 import name.abuchen.portfolio.ui.util.viewers.CopyPasteSupport;
+import name.abuchen.portfolio.ui.util.viewers.SafeTableColumnLayout;
 import name.abuchen.portfolio.ui.util.viewers.StringEditingSupport;
 import name.abuchen.portfolio.ui.wizards.AbstractWizardPage;
 import name.abuchen.portfolio.util.TextUtil;
@@ -267,7 +268,7 @@ public class CSVImportDefinitionPage extends AbstractWizardPage
         // table & columns
         //
 
-        TableColumnLayout layout = new TableColumnLayout();
+        TableColumnLayout layout = new SafeTableColumnLayout();
         compositeTable.setLayout(layout);
 
         tableViewer = new TableViewer(compositeTable, SWT.BORDER | SWT.FULL_SELECTION);
@@ -933,7 +934,12 @@ public class CSVImportDefinitionPage extends AbstractWizardPage
             else
             {
                 mappedTo.getCombo().select(0);
-                Display.getDefault().timerExec(100, () -> mappedTo.getCombo().setListVisible(true));
+
+                // on macOS, SWT implements setListVisible of a read-only combo
+                // by switching it to a pull-down menu that always shows the
+                // first entry ("---") instead of the selected field
+                if (!Platform.WS_COCOA.equals(Platform.getWS()))
+                    Display.getDefault().timerExec(100, () -> mappedTo.getCombo().setListVisible(true));
             }
 
             return composite;

@@ -54,6 +54,7 @@ CTabItem:selected {
 	background-color: #F4F5F5;
 }
 
+.tooltip,
 .tooltip Label,
 .tooltip Composite,
 .tooltip Text {
@@ -62,6 +63,7 @@ CTabItem:selected {
 }
 
 .hoverbutton Shell,
+Composite.hoverbutton,
 .hoverbutton ImageHyperlink {
 	background-color: white;
 }

@@ -74,8 +74,11 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                         .subject(() -> new BuySellEntry(PortfolioTransaction.Type.BUY))
 
                         // Is type --> "Verkauf" change from BUY to SELL
+                        // @formatter:off
+                        // Spitze Verkauf DEPOTUNTERBEZEICHNUNG=
+                        // @formatter:on
                         .section("type").optional()
-                        .match("^(Wertpapier Abrechnung )?(?<type>(Ausgabe Investmentfonds|Kauf|Verkauf)).*$")
+                        .match("^(Wertpapier Abrechnung |Spitze )?(?<type>(Ausgabe Investmentfonds|Kauf|Verkauf)).*$")
                         .assign((t, v) -> {
                             if ("Verkauf".equals(v.get("type")))
                                 t.setType(PortfolioTransaction.Type.SELL);
@@ -92,6 +95,18 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                                                         .find("Gattungsbezeichnung ISIN") //
                                                         .match("^(?<name>.*) (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
                                                         .match("^STK [\\.,\\d]+ (?<currency>[\\w]{3}) [\\.,\\d]+$") //
+                                                        .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))),
+                                        // @formatter:off
+                                        // Gattungsbezeichnung Fälligkeit näch. Zinstermin ISIN
+                                        // Uniper SE Inhaber-Teilrechte 04.10.2016 DE000UNSE0T2
+                                        // Nominal Kurs
+                                        // STK 0,700 EUR 10,5500
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("name", "isin", "currency") //
+                                                        .find("Gattungsbezeichnung Fälligkeit näch\\. Zinstermin ISIN") //
+                                                        .match("^(?<name>.*) [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
+                                                        .match("^STK [\\.,\\d]+ (?<currency>[A-Z]{3}) [\\.,\\d]+$") //
                                                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))),
                                         // @formatter:off
                                         // Nominale Wertpapierbezeichnung ISIN (WKN)
@@ -123,12 +138,15 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:off
                                         // Handelstag 05.05.2021 EUR 498,20-
                                         // Handelszeit 09:04
+                                        //
+                                        // Handelstag 07.03.201 1 Kurswert                    EUR 3.943,15-
+                                        // Handelszeit 12:10 Orderentgelt                EUR 15,76-
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("date", "time") //
-                                                        .match("^Handelstag (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*$") //
+                                                        .match("^Handelstag (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{3}[\\s]?[\\d]).*$") //
                                                         .match("^Handelszeit (?<time>[\\d]{2}:[\\d]{2}).*$") //
-                                                        .assign((t, v) -> t.setDate(asDate(v.get("date"), v.get("time")))),
+                                                        .assign((t, v) -> t.setDate(asDate(stripBlanks(v.get("date")), v.get("time")))),
                                         // @formatter:off
                                         // Schlusstag 05.11.2021
                                         // @formatter:on
@@ -166,10 +184,13 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                                         // @formatter:off
                                         // Wert Konto-Nr. Betrag zu Ihren Lasten
                                         // 01.10.2014 10/0000/000 EUR 1.930,17
+                                        //
+                                        // Wert  Konto-Nr. Betrag zu Ihren Lasten
+                                        // 09.03.2011 32/7781/462 EUR 3.959,51
                                         // @formatter:on
                                         section -> section //
                                                         .attributes("currency", "amount") //
-                                                        .find("Wert Konto\\-Nr\\. Betrag zu Ihren (Gunsten|Lasten).*") //
+                                                        .find("Wert[\\s]{1,}Konto\\-Nr\\. Betrag zu Ihren (Gunsten|Lasten).*") //
                                                         .match("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} [\\/\\d]+ (?<currency>[\\w]{3}) (?<amount>[\\.,\\d]+)$") //
                                                         .assign((t, v) -> {
                                                             t.setAmount(asAmount(v.get("amount")));
@@ -368,12 +389,16 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
 
                         .oneOf( //
                                         // @formatter:off
+                                        // Nominal Ex-Tag Zahltag Ausschüttungsbetrag pro Stück
                                         // STK 16,000 17.11.2014 17.11.2014 EUR 0,793806
                                         // @formatter:on
                                         section -> section //
-                                                        .attributes("date") //
-                                                        .match("^STK [\\.,\\d]+ [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*$") //
-                                                        .assign((t, v) -> t.setDateTime(asDate(v.get("date")))),
+                                                        .attributes("exDate", "date") //
+                                                        .match("^STK [\\.,\\d]+ (?<exDate>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*$") //
+                                                        .assign((t, v) -> {
+                                                            t.setDateTime(asDate(v.get("date")));
+                                                            t.setExDate(asDate(v.get("exDate")));
+                                                        }),
                                         // @formatter:off
                                         // Zahlbarkeitstag 31.12.2021 Ausschüttung pro St. 0,125275000 USD
                                         // @formatter:on
@@ -604,6 +629,11 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                             // flag must be removed.
                             type.getCurrentContext().remove("noTax");
 
+                            // The ex-date is only relevant for dividends, not
+                            // for accumulations (taxes or tax refunds).
+                            if (t.getType() != AccountTransaction.Type.DIVIDENDS)
+                                t.setExDate(null);
+
                             return new TransactionItem(t);
                         });
 
@@ -774,98 +804,6 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
         this.addDocumentTyp(type);
 
         // @formatter:off
-        //              -600,00
-        // 02.11.2021 Dauerauftrag / Wert: 01.11.2021
-        //
-        //              -34,50
-        // 02.11.2021 Lastschrift
-        // @formatter:on
-        var depositRemovalBlock_Format01 = new Block("^.* [\\-|\\+|\\s][\\.,\\d]+$");
-        depositRemovalBlock_Format01.setMaxSize(2);
-        type.addBlock(depositRemovalBlock_Format01);
-        depositRemovalBlock_Format01.set(new Transaction<AccountTransaction>()
-
-                        .subject(() -> new AccountTransaction(AccountTransaction.Type.DEPOSIT))
-
-                        .section("type", "amount", "date", "note").optional() //
-                        .documentContext("currency") //
-                        .match("^.* (?<type>[\\-|\\+|\\s])(?<amount>[\\.,\\d]+)$") //
-                        .match("^(?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) " //
-                                        + "(?<note>(Lastschrift" //
-                                        + "|.berweisung online" //
-                                        + "|.berweisung" //
-                                        + "|.berweisung Vordruck" //
-                                        + "|Kartenzahlung" //
-                                        + "|EIGENE KREDITKARTENABRECHN\\." //
-                                        + "|Rechnung" //
-                                        + "|Gutschrift.berweisung" //
-                                        + "|Gutschrift .berw\\." //
-                                        + "|SEPA GUTSCHRIFT" //
-                                        + "|Dauerauftrag" //
-                                        + "|Scheckeinzug" //
-                                        + "|Lohn, Gehalt, Rente" //
-                                        + "|Basis\\-Lastschrift" //
-                                        + "|Basislastschrift" //
-                                        + "|Zahlungseingang" //
-                                        + "|Bargeldeinzahlung" //
-                                        + "|Bargeldeinzahlung SB" //
-                                        + "|Geldautomat" //
-                                        + "|Bargeldauszahlung" //
-                                        + "|Bargeldausz\\.Debitk\\.GA" //
-                                        + "|BargAuszDebitFremdGA" //
-                                        + "|Barumsatz" //
-                                        + "|sonstige Buchung" //
-                                        + "|sonstige Entgelte" //
-                                        + "|entgeltfreie Buchung))" //
-                                        + ".*$") //
-                        .assign((t, v) -> {
-                            // Is type is "-" change from DEPOSIT to REMOVAL
-                            if ("-".equals(trim(v.get("type"))))
-                                t.setType(AccountTransaction.Type.REMOVAL);
-
-                            // @formatter:off
-                            // Is note equal "sonstige Entgelte" change from DEPOSIT to FEE
-                            // @formatter:on
-                            if ("sonstige Entgelte".equals(trim(v.get("note"))))
-                                t.setType(AccountTransaction.Type.FEES);
-
-                            t.setDateTime(asDate(v.get("date")));
-                            t.setAmount(asAmount(v.get("amount")));
-                            t.setCurrencyCode(v.get("currency"));
-
-                            // Formatting some notes
-                            if ("Bargeldausz.Debitk.GA".equals(v.get("note")))
-                                v.put("note", "Bargeldauszahlung (Debitkarte)");
-
-                            if ("BargAuszDebitFremdGA".equals(v.get("note")))
-                                v.put("note", "Bargeldauszahlung (Debitkarte & Fremd-Geldautomat)");
-
-                            if ("GutschriftÜberweisung".equals(v.get("note")))
-                                v.put("note", "Gutschrift (Überweisung)");
-
-                            if ("Gutschrift Überw.".equals(v.get("note")))
-                                v.put("note", "Gutschrift (Überweisung)");
-
-                            if ("EIGENE KREDITKARTENABRECHN.".equals(v.get("note")))
-                                v.put("note", "Eigene Kreditkartenabrechnung");
-
-                            if ("SEPA GUTSCHRIFT".equals(v.get("note")))
-                                v.put("note", "SEPA Gutschrift");
-
-                            t.setNote(v.get("note"));
-                        })
-
-                        .wrap((t, ctx) -> {
-                            if (t.getCurrencyCode() != null && t.getAmount() == 0)
-                                ctx.markAsFailure(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
-
-                            if (t.getDateTime() == null && t.getNote() == null)
-                                return null;
-
-                            return new TransactionItem(t);
-                        }));
-
-        // @formatter:off
         // 02.03.2020 02.03.2020 Lastschrift              2,00-
         // 02.03.2020 02.03.2020 Überweisung online              1,00-
         // 01.03.2016 01.03.2016 Basis-Lastschrift              119,00-
@@ -887,7 +825,6 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                                         + "|.berweisung Vordruck" //
                                         + "|Kartenzahlung" //
                                         + "|EIGENE KREDITKARTENABRECHN\\." //
-                                        + "|Rechnung" //
                                         + "|Gutschrift.berweisung" //
                                         + "|SEPA GUTSCHRIFT" //
                                         + "|Dauerauftrag" //
@@ -923,7 +860,6 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                                         + "|.berweisung Vordruck" //
                                         + "|Kartenzahlung" //
                                         + "|EIGENE KREDITKARTENABRECHN\\." //
-                                        + "|Rechnung" //
                                         + "|Gutschrift.berweisung" //
                                         + "|SEPA GUTSCHRIFT" //
                                         + "|Dauerauftrag" //
@@ -1009,7 +945,6 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                                                                         + "|.berweisung Vordruck" //
                                                                         + "|Kartenzahlung" //
                                                                         + "|EIGENE KREDITKARTENABRECHN\\." //
-                                                                        + "|Rechnung" //
                                                                         + "|Gutschrift.berweisung" //
                                                                         + "|SEPA GUTSCHRIFT" //
                                                                         + "|Dauerauftrag" //
@@ -1082,7 +1017,6 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                                                                         + "|.berweisung Vordruck" //
                                                                         + "|Kartenzahlung" //
                                                                         + "|EIGENE KREDITKARTENABRECHN\\." //
-                                                                        + "|Rechnung" //
                                                                         + "|Gutschrift.berweisung" //
                                                                         + "|SEPA GUTSCHRIFT" //
                                                                         + "|Dauerauftrag" //
@@ -1162,7 +1096,6 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                         + "|.berweisung" //
                         + "|Kartenzahlung" //
                         + "|EIGENE KREDITKARTENABRECHN\\." //
-                        + "|Rechnung" //
                         + "|Gutschrift.berweisung" //
                         + "|SEPA GUTSCHRIFT" //
                         + "|Dauerauftrag" //
@@ -1195,7 +1128,6 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                                         + "|.berweisung" //
                                         + "|Kartenzahlung" //
                                         + "|EIGENE KREDITKARTENABRECHN\\." //
-                                        + "|Rechnung" //
                                         + "|Gutschrift.berweisung" //
                                         + "|SEPA GUTSCHRIFT" //
                                         + "|Dauerauftrag" //
@@ -1268,7 +1200,6 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                         + "|.berweisung" //
                         + "|Kartenzahlung" //
                         + "|EIGENE KREDITKARTENABRECHN\\." //
-                        + "|Rechnung" //
                         + "|Gutschrift.berweisung" //
                         + "|SEPA GUTSCHRIFT" //
                         + "|Dauerauftrag" //
@@ -1300,7 +1231,6 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                                         + "|.berweisung" //
                                         + "|Kartenzahlung" //
                                         + "|EIGENE KREDITKARTENABRECHN\\." //
-                                        + "|Rechnung" //
                                         + "|Gutschrift.berweisung" //
                                         + "|SEPA GUTSCHRIFT" //
                                         + "|Dauerauftrag" //
@@ -1363,6 +1293,130 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                             return null;
                         }));
 
+        // @formatter:off
+        // 03.07.2023 Kartenzahlung               -45,90
+        // DANKE 13525 E ROTHER//stadt/DE 2023-07-01T16:54
+        //
+        // 03.07.2023 GutschriftÜberweisung               242,49
+        // max max Handyvertrag, max Taschengeld, S trom
+        //
+        // 27.07.2023 Bargeldauszahlung            -9.000,00
+        //
+        // 02.11.2021 Dauerauftrag / Wert: 01.11.2021              -600,00
+        // max max ETF
+        // @formatter:on
+        var depositRemovalBlock_Format06 = new Block("^[\\d]{2}\\.[\\d]{2}\\.[\\d]{4} " //
+                        + "(Lastschrift" //
+                        + "|.berweisung online" //
+                        + "|.berweisung" //
+                        + "|.berweisung Vordruck" //
+                        + "|Kartenzahlung" //
+                        + "|EIGENE KREDITKARTENABRECHN\\." //
+                        + "|Gutschrift.berweisung" //
+                        + "|Gutschrift .berw\\." //
+                        + "|SEPA GUTSCHRIFT" //
+                        + "|Dauerauftrag" //
+                        + "|Scheckeinzug" //
+                        + "|Lohn, Gehalt, Rente" //
+                        + "|Basis\\-Lastschrift" //
+                        + "|Basislastschrift" //
+                        + "|Zahlungseingang" //
+                        + "|Bargeldeinzahlung" //
+                        + "|Bargeldeinzahlung SB" //
+                        + "|Geldautomat" //
+                        + "|Bargeldauszahlung" //
+                        + "|Bargeldausz\\.Debitk\\.GA" //
+                        + "|BargAuszDebitFremdGA" //
+                        + "|Barumsatz" //
+                        + "|sonstige Buchung" //
+                        + "|sonstige Entgelte" //
+                        + "|entgeltfreie Buchung) " //
+                        + "(\\/ Wert: [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} )?" //
+                        + "[\\s]*\\-?[\\.,\\d]+$");
+        depositRemovalBlock_Format06.setMaxSize(1);
+        type.addBlock(depositRemovalBlock_Format06);
+        depositRemovalBlock_Format06.set(new Transaction<AccountTransaction>()
+
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.DEPOSIT))
+
+                        .section("date", "note", "type", "amount") //
+                        .documentContext("currency") //
+                        .match("^(?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) " //
+                                        + "(?<note>(Lastschrift" //
+                                        + "|.berweisung online" //
+                                        + "|.berweisung" //
+                                        + "|.berweisung Vordruck" //
+                                        + "|Kartenzahlung" //
+                                        + "|EIGENE KREDITKARTENABRECHN\\." //
+                                        + "|Gutschrift.berweisung" //
+                                        + "|Gutschrift .berw\\." //
+                                        + "|SEPA GUTSCHRIFT" //
+                                        + "|Dauerauftrag" //
+                                        + "|Scheckeinzug" //
+                                        + "|Lohn, Gehalt, Rente" //
+                                        + "|Basis\\-Lastschrift" //
+                                        + "|Basislastschrift" //
+                                        + "|Zahlungseingang" //
+                                        + "|Bargeldeinzahlung" //
+                                        + "|Bargeldeinzahlung SB" //
+                                        + "|Geldautomat" //
+                                        + "|Bargeldauszahlung" //
+                                        + "|Bargeldausz\\.Debitk\\.GA" //
+                                        + "|BargAuszDebitFremdGA" //
+                                        + "|Barumsatz" //
+                                        + "|sonstige Buchung" //
+                                        + "|sonstige Entgelte" //
+                                        + "|entgeltfreie Buchung))" //
+                                        + "(?: \\/ Wert: [\\d]{2}\\.[\\d]{2}\\.[\\d]{4})?" //
+                                        + "(?<type>[\\s]{1,}(\\-)?)" //
+                                        + "(?<amount>[\\.,\\d]+)$") //
+                        .assign((t, v) -> {
+                            // Is type is "-" change from DEPOSIT to REMOVAL
+                            if ("-".equals(trim(v.get("type"))))
+                                t.setType(AccountTransaction.Type.REMOVAL);
+
+                            // @formatter:off
+                            // Is note equal "sonstige Entgelte" change from DEPOSIT to FEE
+                            // @formatter:on
+                            if ("sonstige Entgelte".equals(trim(v.get("note"))))
+                                t.setType(AccountTransaction.Type.FEES);
+
+                            t.setDateTime(asDate(v.get("date")));
+                            t.setAmount(asAmount(v.get("amount")));
+                            t.setCurrencyCode(v.get("currency"));
+
+                            // Formatting some notes
+                            if ("Bargeldausz.Debitk.GA".equals(v.get("note")))
+                                v.put("note", "Bargeldauszahlung (Debitkarte)");
+
+                            if ("BargAuszDebitFremdGA".equals(v.get("note")))
+                                v.put("note", "Bargeldauszahlung (Debitkarte & Fremd-Geldautomat)");
+
+                            if ("GutschriftÜberweisung".equals(v.get("note")))
+                                v.put("note", "Gutschrift (Überweisung)");
+
+                            if ("Gutschrift Überw.".equals(v.get("note")))
+                                v.put("note", "Gutschrift (Überweisung)");
+
+                            if ("EIGENE KREDITKARTENABRECHN.".equals(v.get("note")))
+                                v.put("note", "Eigene Kreditkartenabrechnung");
+
+                            if ("SEPA GUTSCHRIFT".equals(v.get("note")))
+                                v.put("note", "SEPA Gutschrift");
+
+                            t.setNote(v.get("note"));
+                        })
+
+                        .wrap((t, ctx) -> {
+                            if (t.getCurrencyCode() != null && t.getAmount() == 0)
+                                ctx.markAsFailure(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
+
+                            if (t.getDateTime() == null && t.getNote() == null)
+                                return null;
+
+                            return new TransactionItem(t);
+                        }));
+
         var feesBlock = new Block("^Entgelte vom .*$", "^Abrechnung .*$");
         type.addBlock(feesBlock);
         feesBlock.set(new Transaction<AccountTransaction>()
@@ -1390,12 +1444,6 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                                                             if ("-".equals(trim(v.get("type"))))
                                                                 t.setType(AccountTransaction.Type.FEES);
 
-                                                            // @formatter:off
-                                                            // Is note equal "sonstige Entgelte" change from DEPOSIT to FEE
-                                                            // @formatter:on
-                                                            if ("sonstige Entgelte".equals(trim(v.get("note"))))
-                                                                t.setType(AccountTransaction.Type.FEES);
-
                                                             t.setDateTime(asDate(v.get("date")));
                                                             t.setAmount(asAmount(v.get("amount")));
                                                             t.setCurrencyCode(v.get("currency"));
@@ -1420,12 +1468,6 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                                                             if ("S".equals(trim(v.get("type"))))
                                                                 t.setType(AccountTransaction.Type.FEES);
 
-                                                            // @formatter:off
-                                                            // Is note equal "sonstige Entgelte" change from DEPOSIT to FEE
-                                                            // @formatter:on
-                                                            if ("sonstige Entgelte".equals(trim(v.get("note"))))
-                                                                t.setType(AccountTransaction.Type.FEES);
-
                                                             t.setDateTime(asDate(v.get("date")));
                                                             t.setAmount(asAmount(v.get("amount")));
                                                             t.setCurrencyCode(v.get("currency"));
@@ -1439,6 +1481,46 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                             return new TransactionItem(t);
                         }));
 
+        // @formatter:off
+        // Rechnung: Anlage     1
+        // Rechnungsdatum:  28.12.2022
+        // Rechnungsnummer: 20221228-BY044-00016356071
+        // Auslandszahlungsverkehr - Gutschrift einer Überweisung
+        //      1x Entgelt                                         10,00 EUR
+        //      Gutschrift einer Überweisung (Auslandsüberweisung)
+        //      ...
+        //      Provision                                10,00 EUR
+        // Rechnungsbetrag                                                   10,00 EUR
+        //
+        // Note: a statement can reference multiple such invoices in the same period
+        // (Anlage 1, Anlage 4, ...); this block matches each occurrence independently.
+        // The corresponding line in the main transaction list ("Rechnung / Wert: ...")
+        // is intentionally NOT parsed as a transaction to avoid booking this fee twice.
+        // @formatter:on
+        var foreignPaymentFeeBlock = new Block("^Rechnung: Anlage[\\s]+[\\d]+$", "^Rechnungsbetrag .*$");
+        type.addBlock(foreignPaymentFeeBlock);
+        foreignPaymentFeeBlock.set(new Transaction<AccountTransaction>()
+
+                        .subject(() -> new AccountTransaction(AccountTransaction.Type.FEES))
+
+                        .section("date", "amount", "currency") //
+                        .match("^Rechnungsdatum:[\\s]+(?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4})$") //
+                        .match("^Rechnungsbetrag[\\s]+(?<amount>[\\.,\\d]+) (?<currency>[\\w]{3})$") //
+                        .assign((t, v) -> {
+                            t.setDateTime(asDate(v.get("date")));
+                            t.setAmount(asAmount(v.get("amount")));
+                            t.setCurrencyCode(asCurrencyCode(v.get("currency")));
+                            t.setNote("Auslandszahlungsverkehr");
+                        })
+
+                        .wrap(t -> {
+                            if (t.getCurrencyCode() != null && t.getAmount() == 0)
+                                return new SkippedItem(new TransactionItem(t),
+                                                Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
+
+                            return new TransactionItem(t);
+                        }));
+
         var interestBlock = new Block("^Abrechnungszeitraum vom .*$", "^Abrechnung .*$");
         type.addBlock(interestBlock);
         interestBlock.set(new Transaction<AccountTransaction>()
@@ -1446,6 +1528,39 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                         .subject(() -> new AccountTransaction(AccountTransaction.Type.INTEREST))
 
                         .oneOf( //
+                                        // @formatter:off
+                                        // Abrechnungszeitraum vom 01.01.2025 bis 31.03.2025
+                                        // Zinsen für Guthaben                                                  0,26+
+                                        //  0,5000 v.H. Haben-Zins bis 30.03.2025
+                                        // Kapitalertragsteuer                                    0,07-
+                                        //                                               --------------
+                                        //                                                        0,07-         0,07-
+                                        //                                                               --------------
+                                        // Abrechnung 31.03.2025                                                0,19+
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("note", "tax", "date", "amount", "type") //
+                                                        .documentContext("currency") //
+                                                        .match("^(?<note>Abrechnungszeitraum vom [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} bis [\\d]{2}\\.[\\d]{2}\\.[\\d]{4}).*$") //
+                                                        .match("^Zinsen f.r Guthaben[\\s]+[\\.,\\d]+[\\-|\\+]$") //
+                                                        .match("^Kapitalertragsteuer[\\s]+(?<tax>[\\.,\\d]+)\\-$") //
+                                                        .match("^Abrechnung (?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) .* (?<amount>[\\.,\\d]+)(?<type>[\\-|\\+])$") //
+                                                        .assign((t, v) -> {
+                                                        // @formatter:off
+                                                            // Is type is "-" change from INTEREST to INTEREST_CHARGE
+                                                            // @formatter:on
+                                                            if ("-".equals(v.get("type")))
+                                                                t.setType(AccountTransaction.Type.INTEREST_CHARGE);
+
+                                                            t.setDateTime(asDate(v.get("date")));
+                                                            t.setAmount(asAmount(v.get("amount")));
+                                                            t.setCurrencyCode(v.get("currency"));
+                                                            t.setNote(trim(v.get("note")));
+
+                                                            var tax = Money.of(v.get("currency"),
+                                                                            asAmount(v.get("tax")));
+                                                            t.addUnit(new Unit(Unit.Type.TAX, tax));
+                                                        }),
                                         // @formatter:off
                                         // Abrechnungszeitraum vom 01.01.2020 bis 31.03.2020
                                         // Zinsen für eingeräumte Kontoüberziehung                              0,66-
@@ -1501,36 +1616,6 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
 
                             return new TransactionItem(t);
                         }));
-
-        var taxReturnBlock_Format01 = new Block("^.* [\\-|\\+|\\s][\\.,\\d]+$");
-        taxReturnBlock_Format01.setMaxSize(3);
-        type.addBlock(taxReturnBlock_Format01);
-        taxReturnBlock_Format01.set(new Transaction<AccountTransaction>()
-
-                        .subject(() -> new AccountTransaction(AccountTransaction.Type.TAX_REFUND))
-
-                        .section("type", "amount", "date", "note").optional() //
-                        .documentContext("currency") //
-                        .match("^.* (?<type>[\\-|\\+|\\s])(?<amount>[\\.,\\d]+)$") //
-                        .match("^(?<date>[\\d]{2}\\.[\\d]{2}\\.[\\d]{4}) " //
-                                        + "(?<note>Buchung beleglos).*$") //
-                        .match("[\\d]+ Steuerausgleich Kapitalertragsteuer") //
-                        .assign((t, v) -> {
-                            // Is type --> "-" change from TAX_REFUND to TAXES
-                            if ("-".equals(trim(v.get("type"))))
-                                t.setType(AccountTransaction.Type.TAXES);
-
-                            t.setDateTime(asDate(v.get("date")));
-                            t.setAmount(asAmount(v.get("amount")));
-                            t.setCurrencyCode(v.get("currency"));
-                            t.setNote(v.get("note"));
-                        })
-
-                        .wrap(t -> {
-                            if (t.getCurrencyCode() != null && t.getAmount() != 0)
-                                return new TransactionItem(t);
-                            return null;
-                        }));
     }
 
     private void addCreditcardStatementTransaction()
@@ -1541,7 +1626,7 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                                         // Beleg BuchungVerwendungszweck EUR
                                         // @formatter:on
                                         .section("currency") //
-                                        .match("^Beleg BuchungVerwendungszweck (?<currency>[\\w]{3})$") //
+                                        .match("^Beleg Buchung[\\s]*Verwendungszweck (?<currency>[\\w]{3})$") //
                                         .assign((ctx, v) -> ctx.put("currency", asCurrencyCode(v.get("currency")))));
 
         this.addDocumentTyp(type);
@@ -1679,6 +1764,18 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                                                         .find("Gattungsbezeichnung ISIN") //
                                                         .match("^(?<name>.*) (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
                                                         .match("^STK [\\.,\\d]+ (?<currency>[\\w]{3} [\\.,\\d]+)$") //
+                                                        .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))),
+                                        // @formatter:off
+                                        // Gattungsbezeichnung Fälligkeit näch. Zinstermin ISIN
+                                        // Uniper SE Inhaber-Teilrechte 04.10.2016 DE000UNSE0T2
+                                        // Nominal Kurs
+                                        // STK 0,700 EUR 10,5500
+                                        // @formatter:on
+                                        section -> section //
+                                                        .attributes("name", "isin", "currency") //
+                                                        .find("Gattungsbezeichnung Fälligkeit näch\\. Zinstermin ISIN") //
+                                                        .match("^(?<name>.*) [\\d]{2}\\.[\\d]{2}\\.[\\d]{4} (?<isin>[A-Z]{2}[A-Z0-9]{9}[0-9])$") //
+                                                        .match("^STK [\\.,\\d]+ (?<currency>[A-Z]{3}) [\\.,\\d]+$") //
                                                         .assign((t, v) -> t.setSecurity(getOrCreateSecurity(v))),
                                         // @formatter:off
                                         // Nominale Wertpapierbezeichnung ISIN (WKN)
@@ -1948,6 +2045,14 @@ public class SBrokerPDFExtractor extends AbstractPDFExtractor
                         // @formatter:on
                         .section("currency", "fee").optional() //
                         .match("^.* B.rsengeb.hr (?<currency>[\\w]{3}) (?<fee>[\\.,\\d]+)[\\s]*\\-$") //
+                        .assign((t, v) -> processFeeEntries(t, v, type))
+
+                        // @formatter:off
+                        // Börse Quotrix Fremde Spesen EUR 2,08-
+                        // Börse Xetra/EDE Fremde Spesen               EUR 0,60-
+                        // @formatter:on
+                        .section("currency", "fee").optional() //
+                        .match("^.* Fremde Spesen[\\s]{1,}(?<currency>[A-Z]{3}) (?<fee>[\\.,\\d]+)[\\s]*\\-$") //
                         .assign((t, v) -> processFeeEntries(t, v, type))
 
                         // @formatter:off

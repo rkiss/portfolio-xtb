@@ -158,12 +158,6 @@ Maven is used for CI/CD builds. Local development can use Eclipse or Maven.
 **Standard Build:**
 
 ```bash
-# Linux/macOS
-export MAVEN_OPTS="-Xmx4g"
-mvn -f portfolio-app/pom.xml clean verify
-
-# Windows
-set MAVEN_OPTS="-Xmx4g"
 mvn -f portfolio-app/pom.xml clean verify
 ```
 
@@ -352,6 +346,7 @@ Portfolio Performance is translated into multiple languages using POEditor.
 - Use [Source → Externalize Strings](https://help.eclipse.org/latest/topic/org.eclipse.jdt.doc.user/reference/ref-wizard-externalize-strings.htm) in Eclipse
 - Use [ResourceBundle Editor](https://marketplace.eclipse.org/content/resourcebundle-editor) for editing
 - Translate new labels to all languages using [DeepL](https://www.deepl.com)
+- Externalize and translate every user-visible string; mark non-visible literals with `//$NON-NLS-n$`, or `@SuppressWarnings("nls")` when there are many (details in [AGENTS.md](AGENTS.md))
 
 **Label Naming Conventions:**
 - `Label` - Short labels
@@ -397,7 +392,7 @@ See [Color Code Reference](#color-code-reference) for exact colors.
 Test regular expressions at [regex101.com](https://regex101.com/).
 
 **Best Practices:**
-- Match special characters (`äöüÄÖÜß`, circumflex, etc.) with `.` (dot) - PDF conversion varies
+- Match special characters (`äöüÄÖÜß`, accents, etc.) exactly as they appear in the sample text. Use `.` (dot) only for a character that is evidently broken in the sample (e.g. `�`) or that differs between samples of the same bank
 - Escape special regex characters: `$^{[(|)]}*+?\`
 - `.match(" ... ")` - Use anchors `^...$`
 - `.find(" ... ")` - Do NOT add anchors (added automatically)

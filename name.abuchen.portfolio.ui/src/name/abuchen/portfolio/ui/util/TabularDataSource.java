@@ -40,6 +40,8 @@ import name.abuchen.portfolio.ui.util.swt.ColoredLabel;
 import name.abuchen.portfolio.ui.util.swt.TabularLayout;
 import name.abuchen.portfolio.ui.util.viewers.ColumnViewerSorter;
 import name.abuchen.portfolio.ui.util.viewers.CopyPasteSupport;
+import name.abuchen.portfolio.ui.util.viewers.FillerColumn;
+import name.abuchen.portfolio.ui.util.viewers.SafeTableColumnLayout;
 import name.abuchen.portfolio.ui.views.AccountContextMenu;
 import name.abuchen.portfolio.ui.views.SecurityContextMenu;
 import name.abuchen.portfolio.ui.views.TransactionContextMenu;
@@ -373,7 +375,7 @@ public class TabularDataSource implements Named
 
         Composite container = new Composite(parent, SWT.NONE);
 
-        TableColumnLayout tableLayout = new TableColumnLayout();
+        TableColumnLayout tableLayout = new SafeTableColumnLayout();
         container.setLayout(tableLayout);
 
         TableViewer tableViewer = new TableViewer(container, SWT.FULL_SELECTION);
@@ -398,6 +400,8 @@ public class TabularDataSource implements Named
             ColumnViewerSorter.create(new ComparatorImplementation(column, index)).attachTo(tableViewer, tableColumn);
         }
 
+        FillerColumn.ensure(tableViewer, tableLayout);
+
         tableViewer.setContentProvider(new TabularDataProvider());
         tableViewer.setInput(data);
 
@@ -415,17 +419,14 @@ public class TabularDataSource implements Named
     private void storeWidthsToPreferences(AbstractFinanceView owner, TableViewer tableViewer, Builder source)
     {
         StringBuilder prefValue = new StringBuilder();
-        for (int index = 0; index < tableViewer.getTable().getColumnCount(); index++)
+        for (int index = 0; index < source.columns.size(); index++)
         {
             if (index > 0)
                 prefValue.append(',');
             prefValue.append(tableViewer.getTable().getColumn(index).getWidth());
         }
 
-        String key = TabularDataSource.class.getSimpleName()
-                        + source.columns.stream().map(c -> c.label).collect(Collectors.joining());
-
-        owner.getPreferenceStore().putValue(key, prefValue.toString());
+        owner.getPreferenceStore().putValue(preferenceKey(source), prefValue.toString());
     }
 
     private static int[] restoreWidthsFromPreferences(AbstractFinanceView owner, Builder builder)
@@ -434,10 +435,7 @@ public class TabularDataSource implements Named
         {
             var preferences = owner.getPreferenceStore();
 
-            String key = TabularDataSource.class.getSimpleName()
-                            + builder.columns.stream().map(c -> c.label).collect(Collectors.joining());
-
-            String value = preferences.getString(key);
+            String value = preferences.getString(preferenceKey(builder));
             if (value == null)
                 return new int[0];
 
@@ -457,6 +455,12 @@ public class TabularDataSource implements Named
         {
             return new int[0];
         }
+    }
+
+    private static String preferenceKey(Builder builder)
+    {
+        return TabularDataSource.class.getSimpleName()
+                        + builder.columns.stream().map(c -> c.label).collect(Collectors.joining());
     }
 
     private void hookContextMenu(AbstractFinanceView owner, TableViewer tableViewer)

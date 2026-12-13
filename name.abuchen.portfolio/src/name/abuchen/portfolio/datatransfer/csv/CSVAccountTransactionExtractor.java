@@ -158,6 +158,10 @@ import name.abuchen.portfolio.money.Money;
                 else
                 {
                     item = new BuySellEntryItem(buySellEntry);
+
+                    // PP does not allow purchases with a zero amount
+                    if (buySellEntry.getPortfolioTransaction().getAmount() == 0L)
+                        item.setFailureMessage(Messages.MsgErrorTransactionTypeNotSupportedOrRequired);
                 }
 
                 break;
@@ -206,6 +210,10 @@ import name.abuchen.portfolio.money.Money;
                     // linked to a security (dividend, taxes, fees, and refunds)
 
                     t.addUnit(grossAmount.get());
+                }
+                else if (t.getSecurity() != null)
+                {
+                    createGrossValueIfNecessary(rawValues, field2column, t);
                 }
 
                 item = new TransactionItem(t);
