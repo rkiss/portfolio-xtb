@@ -217,4 +217,24 @@ public class XTBCSVExtractorTest
         assertThat(errors, empty());
         assertCashOperations(items);
     }
+
+    @Test
+    public void testUsdExportWithAdditionalTypes() throws IOException
+    {
+        var client = new Client();
+        var errors = new ArrayList<Exception>();
+        var items = TestExtractorHelper.runExtractor(new XTBCSVExtractor(client), client, getClass(),
+                        "USD_account_additional_types_sample.csv", errors);
+
+        assertThat(errors, empty());
+        assertThat(countBuySell(items), is(2L));
+        assertThat(countAccountTransactions(items), is(4L));
+
+        assertThat(items, hasItem(purchase(hasShares(15.00), hasAmount("USD", 4125.00))));
+        assertThat(items, hasItem(sale(hasShares(15.00), hasAmount("USD", 4200.00))));
+        assertThat(items, hasItem(taxes(hasAmount("USD", 0.08), hasSecurity(hasName("Moderna")))));
+        assertThat(items, hasItem(taxes(hasAmount("USD", 17.71), hasSecurity())));
+        assertThat(items, hasItem(taxes(hasAmount("USD", 1.00), not(hasSecurity()))));
+        assertThat(items, hasItem(removal(hasAmount("USD", 5.00))));
+    }
 }

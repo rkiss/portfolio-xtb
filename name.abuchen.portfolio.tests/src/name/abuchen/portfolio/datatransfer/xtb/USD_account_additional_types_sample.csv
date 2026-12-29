@@ -1,0 +1,12 @@
+Account number;12345678;;;;;;;;
+Cash Operations;;;;;;;;;
+Date from (UTC);2026-12-10 00:00:00;;;;;;;;
+Date to (UTC);2026-12-18 00:00:00;;;;;;;;
+Type;Instrument;Ticker;Category;Time;Amount;ID;Comment;Product;Position ID
+Stock purchase;Moderna;MRNA.US;STOCK;2026-12-17 16:18:08;-4125;1573907734;OPEN BUY MRNA.US 15 @ 275.00;My Trades;3016362414
+Stocks/ETF sale;Moderna;MRNA.US;STOCK;2026-12-17 18:20:00;4200;1573907735;CLOSE BUY MRNA.US 15 @ 280.00;My Trades;3016362414
+SEC fee;Moderna;MRNA.US;STOCK;2026-12-17 18:21:00;-0.08;1573907736;Sec Fee adj MRNA.US 20261217;My Trades;3016362414
+RO tax;;;;2026-12-17 18:22:00;-17.71;1573907737;RO tax MRNA.US 2026-12-17 (88.00 RON) ///OMI/1717258255/88.00//;My Trades;
+RO tax;;;;2026-12-17 18:23:00;-1.00;1573907738;RO tax adjustment without ticker;My Trades;
+Transfer;;;;2026-12-17 18:24:00;-5;1573907739;Currency conversion, USD to EUR from TA: 50111625 to: 50111626, Exchange rate:0.885135;My Trades;
+Total;;;;;51.21;;;;

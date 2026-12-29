@@ -34,6 +34,13 @@ import name.abuchen.portfolio.money.CurrencyUnit;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 
+/**
+ * XTB exports a ZIP file with one excel for each security account that has been
+ * selected for export. Extract zip and export from each excel the "Cash
+ * Operations" sheet as CSV (semicolon separated ; ) and import into Portfolio.
+ * File name must start with the account currency (EUR, USD, GBP, etc.) followed
+ * by an underscore.
+ */
 @SuppressWarnings("nls")
 public class XTBCSVExtractor implements Extractor
 {
@@ -44,7 +51,9 @@ public class XTBCSVExtractor implements Extractor
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final Pattern CURRENCY = Pattern.compile("^([A-Z]{3})_.*\\.csv$", Pattern.CASE_INSENSITIVE);
     private static final Pattern SHARES = Pattern
-                    .compile("^(?:OPEN BUY|CLOSE (?:BUY|SELL)) (\\d+(?:\\.\\d+)?)(?:/\\d+(?:\\.\\d+)?)? @ .*$");
+                    .compile("^(?:OPEN BUY|CLOSE (?:BUY|SELL))(?: [A-Z0-9._-]+)? (\\d+(?:\\.\\d+)?)(?:/\\d+(?:\\.\\d+)?)? @ .*$");
+    private static final Pattern RO_TAX_TICKER = Pattern.compile("^RO tax\\s+([A-Z0-9]+\\.[A-Z0-9]+)\\b.*$");
+    private static final Pattern SEC_FEE_TICKER = Pattern.compile("^Sec Fee adj\\s+([A-Z0-9]+\\.[A-Z0-9]+)\\b.*$");
 
     private record Columns(int instrument, int ticker, int time, int amount, int id, int comment)
     {
@@ -243,7 +252,7 @@ public class XTBCSVExtractor implements Extractor
 
         switch (type)
         {
-            case "Stock purchase", "Stock sale", "Stock sell":
+            case "Stock purchase", "Stock sale", "Stock sell", "Stocks/ETF sale":
                 var security = lookupSecurity(record, columns, currency, securityCache);
                 var sharesMatcher = SHARES.matcher(comment);
                 if (!sharesMatcher.matches())
@@ -261,12 +270,15 @@ public class XTBCSVExtractor implements Extractor
                 items.add(new BuySellEntryItem(entry));
                 break;
             case "Deposit", "Withdrawal", "Dividend", "Spinoff", "Withholding tax", "Tax IFTT", "Swap",
-                            "Close trade", "Free funds interest", "Free funds interest tax":
+                            "Close trade", "Free funds interest", "Free funds interest tax", "SEC fee", "RO tax",
+                            "Transfer", "Subaccount transfer":
                 var transaction = new AccountTransaction();
                 transaction.setType(switch (type)
                 {
                     case "Deposit" -> AccountTransaction.Type.DEPOSIT;
                     case "Withdrawal" -> AccountTransaction.Type.REMOVAL;
+                    case "Transfer", "Subaccount transfer" -> signedAmount > 0 ? AccountTransaction.Type.DEPOSIT
+                                    : AccountTransaction.Type.REMOVAL;
                     case "Dividend", "Spinoff" -> AccountTransaction.Type.DIVIDENDS;
                     case "Free funds interest" -> AccountTransaction.Type.INTEREST;
                     case "Swap", "Close trade" -> signedAmount > 0 ? AccountTransaction.Type.INTEREST
@@ -276,6 +288,12 @@ public class XTBCSVExtractor implements Extractor
                 if ("Dividend".equals(type) || "Spinoff".equals(type) || "Withholding tax".equals(type)
                                 || "Tax IFTT".equals(type))
                     transaction.setSecurity(lookupSecurity(record, columns, currency, securityCache));
+                if ("SEC fee".equals(type) || "RO tax".equals(type))
+                {
+                    var taxSecurity = resolveTaxSecurity(record, columns, comment, currency, securityCache);
+                    if (taxSecurity != null)
+                        transaction.setSecurity(taxSecurity);
+                }
                 // A CFD position settles in cash only: the realised result
                 // ("Close trade") and the accumulated overnight financing
                 // ("Swap") are booked without a security because the CFD
@@ -301,6 +319,33 @@ public class XTBCSVExtractor implements Extractor
             default:
                 throw new IllegalArgumentException("Unsupported transaction type: " + type);
         }
+    }
+
+    private Security resolveTaxSecurity(CSVRecord record, Columns columns, String comment, String currency,
+                    SecurityCache securityCache)
+    {
+        var ticker = value(record, columns.ticker());
+        var name = value(record, columns.instrument());
+
+        if (ticker.isEmpty())
+        {
+            var roTaxMatcher = RO_TAX_TICKER.matcher(comment);
+            if (roTaxMatcher.matches())
+                ticker = roTaxMatcher.group(1);
+        }
+
+        if (ticker.isEmpty())
+        {
+            var secFeeMatcher = SEC_FEE_TICKER.matcher(comment);
+            if (secFeeMatcher.matches())
+                ticker = secFeeMatcher.group(1);
+        }
+
+        if (ticker.isEmpty())
+            return null;
+
+        var resolvedName = name.isEmpty() ? ticker : name;
+        return securityCache.lookup(null, ticker, null, resolvedName, () -> new Security(resolvedName, currency));
     }
 
     private Security lookupSecurity(CSVRecord record, Columns columns, String currency, SecurityCache securityCache)
